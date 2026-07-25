@@ -910,7 +910,16 @@
     default, so the social preview advertised 7:35:30 while the app said
     7:43:26. Fade added, file regenerated, and the script now carries a note
     that a default changed in App.tsx must be changed here too.
-  - 212 unit tests (was 158), 7 e2e (was 5). All new copy in five languages.
+  - *Bug caught in visual verification, worth recording.* The race-result
+    estimator parsed "45:00" with the goal field's parser, which reads two
+    components as H:MM, so a 45 minute 10 km became a 45 HOUR one and the
+    panel calmly offered 69:16/km. Same digits, opposite meaning: a goal
+    finish "7:30" is hours and minutes, a road result "45:00" is minutes and
+    seconds. Now two separate parsers (`parseDuration` / `parseRaceTime`)
+    rather than one that has to guess, both tested against each other. The
+    unit tests all passed while this was broken because they fed seconds
+    directly; only rendering the panel showed it.
+  - 216 unit tests (was 158), 7 e2e (was 5). All new copy in five languages.
 
 ## Next
 - **Owner-gated** (explicitly deferred, do not start without a decision):

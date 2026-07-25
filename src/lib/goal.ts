@@ -90,12 +90,27 @@ export function solveFlatPace(
   };
 }
 
-// "H:MM" or "H:MM:SS" → seconds. Used by the goal-time field and by the
-// race-result estimator below.
+// "H:MM" or "H:MM:SS" → seconds. For a GOAL FINISH, where two components mean
+// hours and minutes: "7:30" is seven and a half hours, which is what someone
+// typing a trail-race goal means.
 export function parseDuration(text: string): number | null {
   const m = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?$/.exec(text.trim());
   if (!m) return null;
   return Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] ?? 0);
+}
+
+// "MM:SS" or "H:MM:SS" → seconds. For a ROAD RACE RESULT, where the same two
+// components mean minutes and seconds: "45:00" for a 10 km is forty-five
+// minutes, never forty-five hours. Same digits, opposite meaning, so the two
+// parsers stay separate rather than sharing one that has to guess. (Reading a
+// 10 km result as 45 h projects a 69:16/km flat pace, which is exactly the
+// kind of silently-plausible number this app exists to not produce.)
+export function parseRaceTime(text: string): number | null {
+  const m = /^(\d{1,3}):([0-5]\d)(?::([0-5]\d))?$/.exec(text.trim());
+  if (!m) return null;
+  return m[3] === undefined
+    ? Number(m[1]) * 60 + Number(m[2])
+    : Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]);
 }
 
 // ---------------------------------------------------------------------------

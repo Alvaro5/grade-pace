@@ -83,6 +83,7 @@ import {
 import {
   estimateFlatPace,
   parseDuration,
+  parseRaceTime,
   REFERENCE_RACES,
   solveFlatPace,
   type CourseModel,
@@ -1616,7 +1617,8 @@ function GpxUpload({
 
   // Cold start: a flat pace derived from a road race instead of guessed. Uses
   // the course's real length, so the projection answers "for THIS race".
-  const refTimeSec = parseDuration(refTimeText);
+  // A road result, so MM:SS: "45:00" is a 10 km time, not a 45 hour epic.
+  const refTimeSec = parseRaceTime(refTimeText);
   const paceEstimate = useMemo(() => {
     if (refTimeSec === null || !track) return null;
     const km = REFERENCE_RACES.find((r) => r.key === refRace)?.km;

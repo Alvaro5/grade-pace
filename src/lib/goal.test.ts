@@ -5,6 +5,7 @@ import {
   estimateFlatPace,
   fadeAverageFactor,
   parseDuration,
+  parseRaceTime,
   riegelTimeSec,
   solveFlatPace,
   type CourseModel,
@@ -159,6 +160,33 @@ describe("parseDuration", () => {
     expect(parseDuration("7:60")).toBeNull();
     expect(parseDuration("7:30:70")).toBeNull();
     expect(parseDuration("abc")).toBeNull();
+  });
+});
+
+describe("parseRaceTime", () => {
+  it("reads two components as MINUTES and seconds, unlike parseDuration", () => {
+    // The distinction that matters: a 10 km in "45:00" is 45 minutes. Reading
+    // it as 45 hours projects a nonsense flat pace that still looks like a
+    // number, which is the worst kind of bug this app can ship.
+    expect(parseRaceTime("45:00")).toBe(45 * 60);
+    expect(parseDuration("45:00")).toBe(45 * 3600);
+    expect(parseRaceTime("18:30")).toBe(18 * 60 + 30);
+  });
+  it("reads three components as H:MM:SS", () => {
+    expect(parseRaceTime("1:32:10")).toBe(3600 + 32 * 60 + 10);
+    expect(parseRaceTime("3:05:00")).toBe(3 * 3600 + 5 * 60);
+  });
+  it("rejects nonsense", () => {
+    expect(parseRaceTime("")).toBeNull();
+    expect(parseRaceTime("45")).toBeNull();
+    expect(parseRaceTime("45:60")).toBeNull();
+    expect(parseRaceTime("abc")).toBeNull();
+  });
+  it("turns a real 10 km result into a sane ultra flat pace", () => {
+    const est = estimateFlatPace(10, parseRaceTime("45:00")!, 70, 0.02)!;
+    // Sanity, not precision: somewhere in the 5-6 min/km range, never 69.
+    expect(est.paceSecPerKm).toBeGreaterThan(300);
+    expect(est.paceSecPerKm).toBeLessThan(400);
   });
 });
 
