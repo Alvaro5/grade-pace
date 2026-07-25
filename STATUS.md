@@ -891,7 +891,26 @@
     own terrain factor is untouched and still shown as theirs; altitude gets
     its own line. Known interaction, documented in code: someone who
     calibrates on runs already at altitude would double count.
-  - 210 unit tests (was 158). All new copy in five languages.
+  - *Cut-out pace band on the PDF sheet.* The artifact that actually leaves
+    the paper and goes on the runner: a dashed-border strip of round
+    distances plus every aid station, with elapsed time and wall clock.
+    Deliberately NOT the 69-row splits table, which nobody reads at km 55.
+    Aid cells show ARRIVAL (the moment you glance at it and ask whether you
+    are on schedule), not departure. Aid tinted amber, finish emerald, dark
+    stretches underlined indigo. Grid rather than flex so a wrapped last row
+    keeps the same cell width instead of two leftovers stretching across the
+    strip. Step scales with race length (5 / 10 / 20 display units) so the
+    strip stays roughly 12-20 cells from a 20 km race to a 200 km one.
+  - *Share card carries the new facts.* "81 km-effort · rolling" under the
+    course title (computed inside the card from numbers it already had, so
+    no new parameter, and English like the rest of the card), plus indigo
+    night bands behind the profile. The image that travels to X now shows
+    the two things that distinguish this from a flat-pace calculator.
+  - *og.png drift fixed.* `scripts/gen-og.mjs` never got the late-race fade
+    default, so the social preview advertised 7:35:30 while the app said
+    7:43:26. Fade added, file regenerated, and the script now carries a note
+    that a default changed in App.tsx must be changed here too.
+  - 212 unit tests (was 158), 7 e2e (was 5). All new copy in five languages.
 
 ## Next
 - **Owner-gated** (explicitly deferred, do not start without a decision):

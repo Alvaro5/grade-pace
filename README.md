@@ -95,7 +95,9 @@ your flat pace at all, enter a road race you have run: Riegel's endurance curve
 projects it to your race distance.
 
 You can share a plan as an image, a link that carries your settings, a
-printable race-day PDF, or a watch-ready GPX whose waypoints carry your
+printable race-day PDF (which includes a **cut-out pace band** of round
+distances and aid stations, times and clock, ready to tape to a bottle), or a
+watch-ready GPX whose waypoints carry your
 projected ETAs. The interface speaks English, French, Spanish, German, and
 Italian.
 

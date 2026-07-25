@@ -1823,6 +1823,7 @@ function GpxUpload({
         units,
         hikeAboveGrade: hikeAbovePct / 100,
         aidKms,
+        nightSpans: chartNightSpans,
       };
       const blob = await svgToPng(buildShareCardSvg(data), 1200, 630);
       const file = new File([blob], "gradepace-plan.png", {
@@ -2019,6 +2020,63 @@ function GpxUpload({
           }),
         }
       : null;
+
+    // The cut-out pace band. Checkpoints are round distances in the ACTIVE
+    // unit plus every aid station, merged and de-duplicated: the full splits
+    // table is 69 rows, which nobody reads at km 55, and a band you can't
+    // scan in two seconds is a band you don't look at.
+    const totalDisplay =
+      units === "imperial" ? track.distanceKm / KM_PER_MI : track.distanceKm;
+    // Step so the strip stays around 12-20 cells whatever the race length:
+    // 5 up to a 100, then 10, then 20.
+    const bandStep = totalDisplay <= 100 ? 5 : totalDisplay <= 200 ? 10 : 20;
+    const bandMarks: { km: number; kind: "mark" | "aid" | "finish" }[] = [];
+    for (let d = bandStep; d < totalDisplay - 0.5; d += bandStep)
+      bandMarks.push({
+        km: units === "imperial" ? d * KM_PER_MI : d,
+        kind: "mark",
+      });
+    for (const s of adjStops) bandMarks.push({ km: s.km, kind: "aid" });
+    bandMarks.push({ km: track.distanceKm, kind: "finish" });
+    bandMarks.sort((a, b) => a.km - b.km);
+    const bandCells = bandMarks
+      // A round distance sitting on top of an aid station is one checkpoint,
+      // and the aid station is the one worth naming.
+      .filter(
+        (m, _i, arr) =>
+          !(
+            m.kind === "mark" &&
+            arr.some((o) => o !== m && o.kind !== "mark" && Math.abs(o.km - m.km) < 0.35)
+          ),
+      )
+      .map((m) => {
+        const aidIdx = adjStops.findIndex((s) => Math.abs(s.km - m.km) < 1e-6);
+        // At a station the useful number is the ARRIVAL: that is the moment
+        // you glance at the band and ask whether you are on schedule. Adding
+        // its own dwell would print the departure and read as three minutes
+        // of free time you have not spent yet.
+        const sec =
+          m.kind === "finish"
+            ? adjFinishSec
+            : aidIdx >= 0
+              ? adjStops[aidIdx].arriveSec
+              : (elapsedAtKm(m.km) ?? 0) + dwellBefore(stations, m.km);
+        const distLabel =
+          m.kind === "finish"
+            ? t.bandFinish
+            : `${(units === "imperial" ? m.km / KM_PER_MI : m.km).toFixed(m.kind === "aid" ? 1 : 0)}${unitShort}`;
+        return {
+          dist: aidIdx >= 0 ? `R${aidIdx + 1} · ${distLabel}` : distLabel,
+          time: fmtClockShort(sec),
+          clock: clockAt(sec) ?? undefined,
+          kind: m.kind,
+          night: nightSpans.some((n) => sec >= n.fromSec && sec <= n.toSec),
+        };
+      });
+    const paceBand = bandCells.length
+      ? { title: t.bandTitle, note: t.bandNote, cells: bandCells }
+      : null;
+
     const html = buildPlanSheetHtml({
       lang,
       title: title.trim() || t.racePlan,
@@ -2028,11 +2086,13 @@ function GpxUpload({
       stats: [
         {
           label: t.statDistance,
-          value: `${distStr(track.distanceKm)} · ${t.kmEffortLabel(Math.round(courseEffortKm).toLocaleString(numLocale))}`,
+          value: distStr(track.distanceKm),
+          sub: `${t.kmEffortLabel(Math.round(courseEffortKm).toLocaleString(numLocale))} · ${difficultyLabel}`,
         },
         {
           label: t.statGain,
-          value: `${gainStr(track.gainM)} · ${t.descentSub(gainStr(track.lossM))}`,
+          value: gainStr(track.gainM),
+          sub: t.descentSub(gainStr(track.lossM)),
         },
         {
           label: t.statHike,
@@ -2099,6 +2159,7 @@ function GpxUpload({
       climbsTable,
       nutritionTable,
       splitsTable,
+      paceBand,
       footer: t.sheetFooter(window.location.host),
     });
     const w = window.open("", "_blank");

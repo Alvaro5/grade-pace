@@ -288,6 +288,10 @@ const en = {
   sunLine: (rise: string, set: string) => `Sunrise ${rise}, sunset ${set}.`,
   daylightNoStart:
     "Add a start time to see which kilometres you run in the dark.",
+  bandTitle: "Pace band, cut along the dashed line",
+  bandNote:
+    "Round distances and every aid station, with elapsed time and clock. Times include your stops. An indigo underline means that stretch is run in the dark.",
+  bandFinish: "finish",
   headlampLabel: "Headlamp",
   headlampNone: "You run the whole race in daylight.",
   headlampTotal: (dist: string, dur: string) => `Headlamp for ${dist}, ${dur}:`,
@@ -591,6 +595,10 @@ const fr: Messages = {
     `Lever du soleil ${rise}, coucher ${set}.`,
   daylightNoStart:
     "Ajoutez une heure de départ pour voir quels kilomètres se courent de nuit.",
+  bandTitle: "Bracelet d'allure, à découper sur les pointillés",
+  bandNote:
+    "Distances rondes et chaque ravitaillement, avec le temps écoulé et l'heure. Les temps incluent vos arrêts. Un soulignement indigo signale une portion courue de nuit.",
+  bandFinish: "arrivée",
   headlampLabel: "Frontale",
   headlampNone: "Vous courez toute la course de jour.",
   headlampTotal: (dist: string, dur: string) =>
@@ -889,6 +897,10 @@ const es: Messages = {
   sunLine: (rise: string, set: string) => `Amanece ${rise}, anochece ${set}.`,
   daylightNoStart:
     "Añade una hora de salida para ver qué kilómetros corres de noche.",
+  bandTitle: "Pulsera de ritmo, recorta por la línea de puntos",
+  bandNote:
+    "Distancias redondas y cada avituallamiento, con el tiempo transcurrido y la hora. Los tiempos incluyen tus paradas. Un subrayado índigo indica un tramo corrido de noche.",
+  bandFinish: "meta",
   headlampLabel: "Frontal",
   headlampNone: "Corres toda la carrera con luz.",
   headlampTotal: (dist: string, dur: string) =>
@@ -1191,6 +1203,10 @@ const de: Messages = {
     `Sonnenaufgang ${rise}, Sonnenuntergang ${set}.`,
   daylightNoStart:
     "Startzeit eintragen, um zu sehen, welche Kilometer im Dunkeln liegen.",
+  bandTitle: "Pace-Band, an der gestrichelten Linie ausschneiden",
+  bandNote:
+    "Runde Distanzen und jeder Verpflegungspunkt, mit Laufzeit und Uhrzeit. Die Zeiten enthalten deine Stopps. Eine indigo Unterlinie markiert einen Abschnitt im Dunkeln.",
+  bandFinish: "Ziel",
   headlampLabel: "Stirnlampe",
   headlampNone: "Du läufst das ganze Rennen bei Tageslicht.",
   headlampTotal: (dist: string, dur: string) =>
@@ -1490,6 +1506,10 @@ const it: Messages = {
   sunLine: (rise: string, set: string) => `Alba ${rise}, tramonto ${set}.`,
   daylightNoStart:
     "Aggiungi un orario di partenza per vedere quali chilometri corri al buio.",
+  bandTitle: "Braccialetto del passo, ritaglia lungo il tratteggio",
+  bandNote:
+    "Distanze tonde e ogni ristoro, con tempo trascorso e orario. I tempi includono le tue soste. Una sottolineatura indaco segnala un tratto corso al buio.",
+  bandFinish: "arrivo",
   headlampLabel: "Frontale",
   headlampNone: "Corri tutta la gara con la luce.",
   headlampTotal: (dist: string, dur: string) =>
