@@ -63,6 +63,40 @@ export function heatFluidBumpMlPerH(tMaxC: number): number {
   return Math.round(Math.min(250, Math.max(0, (tMaxC - 18) * 25)));
 }
 
+// The course's UTC offset, resolved from its coordinates.
+//
+// Why this exists separately from the forecast: a browser cannot map lat/lon
+// to a timezone, so without this the daylight maths has to fall back to the
+// VIEWER's device offset. That is right for someone planning a race in their
+// own country and quietly wrong for anyone flying to one, which is a large
+// share of ultra runners, and wrong in a way nothing on screen would reveal.
+// The forecast already carries the offset, but only inside its 16-day horizon,
+// and races are planned months out.
+//
+// Same privacy posture as the forecast: a midpoint rounded to 0.01° and
+// nothing else. Returns null on any failure, and the caller keeps its device
+// fallback, so this can only ever improve the answer.
+export async function fetchUtcOffsetSec(
+  lat: number,
+  lon: number,
+  fetchFn: typeof fetch = fetch,
+  signal?: AbortSignal,
+): Promise<number | null> {
+  const url =
+    `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(2)}` +
+    `&longitude=${lon.toFixed(2)}&timezone=auto&forecast_days=1`;
+  try {
+    const res = await fetchFn(url, { signal });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { utc_offset_seconds?: number };
+    return typeof data.utc_offset_seconds === "number"
+      ? data.utc_offset_seconds
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 // One daily-forecast call for the race date at a rounded midpoint.
 // Returns null on any failure — the UI treats weather as strictly optional.
 export async function fetchRaceWeather(

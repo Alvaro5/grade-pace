@@ -928,7 +928,20 @@
     feature visible on landing. It would only show darkness with an invented
     pre-dawn start, and inventing race details to demo a feature is the kind
     of thing this app does not do. Owner's call if the demo should carry them.
-  - 216 unit tests (was 158), 7 e2e (was 5). All new copy in five languages.
+  - *Timezone: the course's, not the viewer's (found by a CI failure).* The
+    daylight fallback used the DEVICE's UTC offset, which is right when you
+    plan a race at home and silently wrong when you fly to one. CI (UTC) vs a
+    Paris laptop (UTC+2) moved civil dawn by two hours, so the same URL showed
+    a headlamp window locally and "you run the whole race in daylight" on CI.
+    Fix, two halves: `fetchUtcOffsetSec` resolves the course's real offset
+    from its coordinates for ANY race date (the forecast already carried it,
+    but only inside 16 days, and races are planned months out), keyless and
+    carrying only the rounded midpoint like every other call; and the
+    Playwright config pins `timezoneId: Europe/Paris`, because a suite whose
+    result depends on the machine's timezone is not a suite. Resolution order
+    is now forecast offset, then course lookup, then device. Verified by
+    re-running the spec under `TZ=UTC`.
+  - 219 unit tests (was 158), 7 e2e (was 5). All new copy in five languages.
 
 ## Next
 - **Owner-gated** (explicitly deferred, do not start without a decision):

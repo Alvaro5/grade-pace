@@ -92,7 +92,7 @@ test("daylight: a race date and start time shade the night on the profile", asyn
   // Fontainebleau in September begins about an hour before civil dawn.
   await page.goto("/#st=6:00&rd=2026-09-19");
   await expect(page.getByText("Projected finish")).toBeVisible();
-  await expect(page.getByText("Daylight")).toBeVisible();
+  await expect(page.getByText("Daylight", { exact: true })).toBeVisible();
   await expect(page.getByText(/Sunrise \d{2}:\d{2}, sunset \d{2}:\d{2}/)).toBeVisible();
   // The headlamp window is stated, and the legend names the band it draws.
   await expect(page.getByText(/Headlamp/)).toBeVisible();

@@ -66,6 +66,7 @@ import { clearPlan, loadPlan, savePlan } from "./lib/persistence";
 import {
   daysUntil,
   fetchRaceWeather,
+  fetchUtcOffsetSec,
   FORECAST_HORIZON_DAYS,
   heatFluidBumpMlPerH,
   heatSlowdownPct,
@@ -640,6 +641,13 @@ function GpxUpload({
     status: "idle" | "ok" | "error";
     data: RaceWeather | null;
   }>({ status: "idle", data: null });
+  // The COURSE's UTC offset, resolved from its coordinates. Only the course
+  // knows its own timezone; the device's offset is a guess that happens to be
+  // right when you plan a race at home. Null until resolved (or if it fails),
+  // and the daylight maths falls back to the device meanwhile.
+  const [courseUtcOffsetSec, setCourseUtcOffsetSec] = useState<number | null>(
+    null,
+  );
   // Course name shown on the shareable image; prefilled on load, editable.
   const [title, setTitle] = useState(savedPlan?.title ?? "");
   const [sharing, setSharing] = useState(false);
@@ -1268,6 +1276,29 @@ function GpxUpload({
     };
   }, [track, raceDateText, raceInHorizon]);
 
+  // Resolve the course's timezone whenever a race date is set, whatever the
+  // forecast horizon says. One keyless call carrying only the rounded
+  // midpoint; without it, sunrise on a race abroad is silently shifted by the
+  // planner's own device offset.
+  useEffect(() => {
+    if (!track || !/^\d{4}-\d{2}-\d{2}$/.test(raceDateText)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clears when the date is removed; runs only on dep change
+      setCourseUtcOffsetSec(null);
+      return;
+    }
+    const mid = track.coords[Math.floor(track.coords.length / 2)];
+    if (!mid) return;
+    const ctrl = new AbortController();
+    let alive = true;
+    fetchUtcOffsetSec(mid.lat, mid.lon, fetch, ctrl.signal).then((off) => {
+      if (alive && off !== null) setCourseUtcOffsetSec(off);
+    });
+    return () => {
+      alive = false;
+      ctrl.abort();
+    };
+  }, [track, raceDateText]);
+
   // "Forget": drop the saved plan and start clean on the example.
   function handleForgetSaved() {
     clearPlan();
@@ -1691,11 +1722,14 @@ function GpxUpload({
     if (!track || !/^\d{4}-\d{2}-\d{2}$/.test(raceDateText)) return null;
     const mid = track.coords[Math.floor(track.coords.length / 2)];
     if (!mid) return null;
-    // Prefer the forecast's own offset (resolved from the coordinates); fall
-    // back to this device's offset on that date, which is right whenever the
-    // runner is planning a race in their own timezone.
+    // The course's own offset when we could resolve it (the forecast carries
+    // it inside the horizon, the standalone lookup covers everything else),
+    // and only then this device's offset for that date. The last one is right
+    // whenever someone plans a race in their own timezone and wrong, silently,
+    // when they travel to it.
     const utcOffsetSec =
       weather.data?.utcOffsetSec ??
+      courseUtcOffsetSec ??
       -new Date(`${raceDateText}T12:00:00`).getTimezoneOffset() * 60;
     const days = raceDayTimes(
       mid.lat,
@@ -1712,7 +1746,7 @@ function GpxUpload({
       day0,
       spans: darkSpans(startSec, adjFinishSec, days),
     };
-  }, [track, raceDateText, weather.data, startSec, adjFinishSec]);
+  }, [track, raceDateText, weather.data, courseUtcOffsetSec, startSec, adjFinishSec]);
 
   // Dark stretches expressed the way a runner plans them: kilometres, with
   // the clock time each one starts and ends.
