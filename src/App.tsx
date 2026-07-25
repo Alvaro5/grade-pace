@@ -4014,6 +4014,7 @@ function App() {
             <p>{t.howModel}</p>
             <p>{t.howCalib}</p>
             <p>{t.howRange}</p>
+            <p>{t.howBackwards}</p>
             <p>
               <a
                 href="https://github.com/Alvaro5/grade-pace"

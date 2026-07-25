@@ -237,7 +237,7 @@ const en = {
   startInvalid: "Enter a start time like 8:00 (24h).",
   raceDateLabel: "Race date",
   raceDateHint:
-    "Within 16 days of the race, the day's forecast is fetched for a rounded course midpoint. Your GPX never leaves the device.",
+    "Gives you sunrise, sunset and the kilometres you run in the dark. Within 16 days of the race it also fetches the day's forecast, for a rounded course midpoint. Your GPX never leaves the device.",
   weatherCountdown: (days: number) =>
     days === 1
       ? "Race-day forecast opens tomorrow."
@@ -329,6 +329,8 @@ const en = {
     "The terrain factor is measured, not guessed: upload a recorded run and GradePace inverts its own model against it, stops filtered out. Several runs make the measurement steady.",
   howRange:
     "The finish is a range on purpose. Day-of conditions (sleep, heat, fueling) swing a long race by 20 to 40 minutes; a to-the-second prediction would be theater. Calibrating narrows the band.",
+  howBackwards:
+    "The same engine runs backwards. A goal time is solved by bisection on the forward model, so a goal and its plan can never disagree, and a goal the climbs make impossible says so instead of inventing a pace. Don't know your flat pace? A road result projects to your race distance on Riegel's endurance curve. Sunrise, sunset and the dark kilometres are computed from the course position and race date (closed form, no forecast needed), using civil twilight rather than sunset, because that is when you actually stop seeing the trail.",
   howMore: "Full methodology and source on GitHub",
 };
 
@@ -546,7 +548,7 @@ const fr: Messages = {
   startInvalid: "Entrez une heure de départ comme 8:00 (24 h).",
   raceDateLabel: "Date de course",
   raceDateHint:
-    "À moins de 16 jours de la course, la météo du jour est récupérée pour un point milieu arrondi du parcours. Votre GPX ne quitte jamais l'appareil.",
+    "Donne le lever et le coucher du soleil, et les kilomètres courus de nuit. À moins de 16 jours de la course, la météo du jour est aussi récupérée, pour un point milieu arrondi du parcours. Votre GPX ne quitte jamais l'appareil.",
   weatherCountdown: (days: number) =>
     days === 1
       ? "La météo du jour J ouvre demain."
@@ -636,6 +638,8 @@ const fr: Messages = {
     "Le facteur terrain est mesuré, pas deviné : importez une sortie enregistrée et GradePace inverse son propre modèle dessus, arrêts filtrés. Plusieurs sorties stabilisent la mesure.",
   howRange:
     "L'arrivée est une fourchette, volontairement. Les conditions du jour (sommeil, chaleur, alimentation) font varier une longue course de 20 à 40 minutes ; une prédiction à la seconde serait du théâtre. Calibrer resserre la fourchette.",
+  howBackwards:
+    "Le même moteur tourne à l'envers. Un objectif de temps est résolu par dichotomie sur le modèle direct, donc un objectif et son plan ne peuvent jamais diverger, et un objectif que les montées rendent impossible le dit au lieu d'inventer une allure. Vous ne connaissez pas votre allure sur plat ? Un temps sur route est projeté sur votre distance avec la courbe d'endurance de Riegel. Lever et coucher du soleil et les kilomètres de nuit sont calculés depuis la position du parcours et la date (formule fermée, sans météo), au crépuscule civil plutôt qu'au coucher du soleil : c'est là qu'on cesse vraiment de voir le sentier.",
   howMore: "Méthodologie complète et code source sur GitHub",
 };
 
@@ -849,7 +853,7 @@ const es: Messages = {
   startInvalid: "Introduce una hora de salida como 8:00 (24 h).",
   raceDateLabel: "Fecha de carrera",
   raceDateHint:
-    "A menos de 16 días de la carrera, se consulta el pronóstico del día para un punto medio redondeado del recorrido. Tu GPX nunca sale del dispositivo.",
+    "Te da el amanecer, el anochecer y los kilómetros que corres de noche. A menos de 16 días de la carrera también se consulta el pronóstico del día, para un punto medio redondeado del recorrido. Tu GPX nunca sale del dispositivo.",
   weatherCountdown: (days: number) =>
     days === 1
       ? "El pronóstico del día de carrera se abre mañana."
@@ -938,6 +942,8 @@ const es: Messages = {
     "El factor de terreno se mide, no se adivina: sube una salida grabada y GradePace invierte su propio modelo sobre ella, filtrando las paradas. Varias salidas estabilizan la medición.",
   howRange:
     "La llegada es una horquilla a propósito. Las condiciones del día (sueño, calor, alimentación) mueven una carrera larga entre 20 y 40 minutos; una predicción al segundo sería teatro. Calibrar estrecha la horquilla.",
+  howBackwards:
+    "El mismo motor funciona al revés. Un tiempo objetivo se resuelve por bisección sobre el modelo directo, así que objetivo y plan nunca pueden discrepar, y un objetivo que las subidas hacen imposible lo dice en vez de inventar un ritmo. ¿No sabes tu ritmo en llano? Un tiempo en asfalto se proyecta a tu distancia con la curva de resistencia de Riegel. El amanecer, el anochecer y los kilómetros de noche se calculan desde la posición del recorrido y la fecha (fórmula cerrada, sin pronóstico), con el crepúsculo civil en vez del ocaso, porque ahí es cuando dejas de ver el sendero.",
   howMore: "Metodología completa y código en GitHub",
 };
 
@@ -1154,7 +1160,7 @@ const de: Messages = {
   startInvalid: "Gib eine Startzeit wie 8:00 ein (24 h).",
   raceDateLabel: "Renntag",
   raceDateHint:
-    "Innerhalb von 16 Tagen vor dem Rennen wird die Vorhersage für einen gerundeten Mittelpunkt der Strecke geladen. Dein GPX verlässt nie das Gerät.",
+    "Liefert Sonnenaufgang, Sonnenuntergang und die Kilometer im Dunkeln. Innerhalb von 16 Tagen vor dem Rennen wird zusätzlich die Vorhersage geladen, für einen gerundeten Mittelpunkt der Strecke. Dein GPX verlässt nie das Gerät.",
   weatherCountdown: (days: number) =>
     days === 1
       ? "Die Renntag-Vorhersage öffnet morgen."
@@ -1244,6 +1250,8 @@ const de: Messages = {
     "Der Gelände-Faktor wird gemessen, nicht geraten: lade einen aufgezeichneten Lauf hoch und GradePace invertiert sein eigenes Modell darauf, Pausen herausgefiltert. Mehrere Läufe stabilisieren die Messung.",
   howRange:
     "Die Zielzeit ist absichtlich eine Spanne. Die Tagesbedingungen (Schlaf, Hitze, Verpflegung) verschieben ein langes Rennen um 20 bis 40 Minuten; eine sekundengenaue Prognose wäre Theater. Kalibrieren macht die Spanne enger.",
+  howBackwards:
+    "Dieselbe Engine läuft rückwärts. Eine Zielzeit wird per Bisektion am Vorwärtsmodell gelöst, Ziel und Plan können also nie auseinanderlaufen, und ein Ziel, das die Anstiege unmöglich machen, sagt das, statt eine Pace zu erfinden. Flachpace unbekannt? Ein Straßenergebnis wird über Riegels Ausdauerkurve auf deine Distanz hochgerechnet. Sonnenaufgang, Sonnenuntergang und die dunklen Kilometer kommen aus Streckenposition und Renndatum (geschlossene Formel, ohne Vorhersage), mit bürgerlicher Dämmerung statt Sonnenuntergang, denn dann siehst du den Trail wirklich nicht mehr.",
   howMore: "Vollständige Methodik und Quellcode auf GitHub",
 };
 
@@ -1458,7 +1466,7 @@ const it: Messages = {
   startInvalid: "Inserisci un orario di partenza come 8:00 (24 h).",
   raceDateLabel: "Data della gara",
   raceDateHint:
-    "A meno di 16 giorni dalla gara, le previsioni del giorno vengono recuperate per un punto medio arrotondato del percorso. Il tuo GPX non lascia mai il dispositivo.",
+    "Ti dà alba, tramonto e i chilometri che corri al buio. A meno di 16 giorni dalla gara vengono recuperate anche le previsioni del giorno, per un punto medio arrotondato del percorso. Il tuo GPX non lascia mai il dispositivo.",
   weatherCountdown: (days: number) =>
     days === 1
       ? "Le previsioni del giorno di gara aprono domani."
@@ -1547,6 +1555,8 @@ const it: Messages = {
     "Il fattore terreno si misura, non si indovina: carica un'uscita registrata e GradePace inverte il proprio modello su di essa, soste filtrate. Più uscite stabilizzano la misura.",
   howRange:
     "L'arrivo è una forchetta di proposito. Le condizioni del giorno (sonno, caldo, alimentazione) spostano una gara lunga di 20-40 minuti; una previsione al secondo sarebbe teatro. Calibrare restringe la forchetta.",
+  howBackwards:
+    "Lo stesso motore gira all'indietro. Un tempo obiettivo si risolve per bisezione sul modello diretto, quindi obiettivo e piano non possono mai discordare, e un obiettivo reso impossibile dalle salite lo dice invece di inventare un passo. Non conosci il tuo passo in piano? Un tempo su strada viene proiettato sulla tua distanza con la curva di resistenza di Riegel. Alba, tramonto e i chilometri al buio si calcolano da posizione del percorso e data (formula chiusa, senza previsioni), usando il crepuscolo civile invece del tramonto, perché è lì che smetti davvero di vedere il sentiero.",
   howMore: "Metodologia completa e codice su GitHub",
 };
 

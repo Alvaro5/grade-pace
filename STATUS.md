@@ -919,6 +919,15 @@
     rather than one that has to guess, both tested against each other. The
     unit tests all passed while this was broken because they fed seconds
     directly; only rendering the panel showed it.
+  - *Discoverability, without clutter.* The How-it-works card gained a fourth
+    paragraph covering the backwards solver, the Riegel projection and the
+    civil-twilight choice, and the race-date field's tooltip now leads with
+    daylight rather than the forecast (the forecast only exists inside 16
+    days; the sun always does). Deliberately NOT done: pre-filling a race
+    date and start time on the auto-loaded example to make the headlamp
+    feature visible on landing. It would only show darkness with an invented
+    pre-dawn start, and inventing race details to demo a feature is the kind
+    of thing this app does not do. Owner's call if the demo should carry them.
   - 216 unit tests (was 158), 7 e2e (was 5). All new copy in five languages.
 
 ## Next
