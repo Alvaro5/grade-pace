@@ -84,6 +84,40 @@ test("race replay animates a dot with a live readout", async ({ page }) => {
   await page.getByRole("button", { name: /Stop replay/ }).click();
 });
 
+test("daylight: a race date and start time shade the night on the profile", async ({
+  page,
+}) => {
+  // 19 Sep 2026 is far outside the 16-day forecast horizon, so this exercises
+  // the closed-form path with no network at all. A 06:00 start at
+  // Fontainebleau in September begins about an hour before civil dawn.
+  await page.goto("/#st=6:00&rd=2026-09-19");
+  await expect(page.getByText("Projected finish")).toBeVisible();
+  await expect(page.getByText("Daylight")).toBeVisible();
+  await expect(page.getByText(/Sunrise \d{2}:\d{2}, sunset \d{2}:\d{2}/)).toBeVisible();
+  // The headlamp window is stated, and the legend names the band it draws.
+  await expect(page.getByText(/Headlamp/)).toBeVisible();
+  await expect(page.getByText("night", { exact: true })).toBeVisible();
+  // The profile is a lazy chunk: wait for it to actually draw before looking
+  // for the band it should be drawing behind.
+  const band = page.locator("svg rect[fill='#6366f1'], svg rect[fill='#4f46e5']");
+  await expect(band.first()).toBeAttached({ timeout: 15_000 });
+  expect(Number(await band.first().getAttribute("width"))).toBeGreaterThan(10);
+});
+
+test("goal solver: a goal time produces a pace that reproduces it", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.getByText("Projected finish")).toBeVisible();
+  await page.getByLabel("Goal finish").fill("9:00");
+  await expect(page.getByText(/Needs \d+:\d\d\/(km|mi) on the flat/)).toBeVisible();
+  await page.getByRole("button", { name: "Use it" }).click();
+  // Applying the solved pace must land the plan on the goal (floored pace, so
+  // at or just under 9:00 and never past it).
+  const finish = page.locator("div", { hasText: /^\d:\d\d:\d\d$/ }).last();
+  await expect(finish).toHaveText(/^8:5\d:\d\d$|^9:00:00$/);
+});
+
 test("3D flyover renders a rotating course ribbon", async ({ page }) => {
   await page.goto("/#rav=17,33,47");
   await expect(page.getByText("Projected finish")).toBeVisible();

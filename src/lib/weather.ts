@@ -17,6 +17,11 @@ export type RaceWeather = {
   tMaxC: number;
   precipProbPct: number | null; // max daily probability; null when the model has none
   windMaxKmh: number | null;
+  // The course's real UTC offset on race day, resolved by the API from the
+  // coordinates (timezone=auto). The browser cannot map lat/lon to a timezone,
+  // so this is the only trustworthy offset we can get for a remote race, and
+  // the daylight/headlamp maths uses it when it is available.
+  utcOffsetSec: number | null;
 };
 
 // Open-Meteo serves ~16 days of daily forecast. Beyond that the UI shows a
@@ -77,6 +82,7 @@ export async function fetchRaceWeather(
     const res = await fetchFn(url, { signal });
     if (!res.ok) return null;
     const data = (await res.json()) as {
+      utc_offset_seconds?: number;
       daily?: {
         temperature_2m_max?: (number | null)[];
         temperature_2m_min?: (number | null)[];
@@ -94,6 +100,10 @@ export async function fetchRaceWeather(
       tMinC: tMin,
       precipProbPct: typeof precip === "number" ? precip : null,
       windMaxKmh: typeof wind === "number" ? wind : null,
+      utcOffsetSec:
+        typeof data.utc_offset_seconds === "number"
+          ? data.utc_offset_seconds
+          : null,
     };
   } catch {
     return null; // network/abort/parse — all non-events for the plan

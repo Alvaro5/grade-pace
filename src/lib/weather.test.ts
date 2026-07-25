@@ -61,7 +61,7 @@ describe("fetchRaceWeather", () => {
   it("requests a rounded coordinate for the exact date and parses the day", async () => {
     const fetchFn = vi.fn(async () => ({
       ok: true,
-      json: async () => ({ daily }),
+      json: async () => ({ daily, utc_offset_seconds: 7200 }),
     })) as unknown as typeof fetch;
     const w = await fetchRaceWeather(48.404871, 2.691234, "2026-09-12", fetchFn);
     expect(w).toEqual({
@@ -69,6 +69,9 @@ describe("fetchRaceWeather", () => {
       tMinC: 13.9,
       precipProbPct: 20,
       windMaxKmh: 18.4,
+      // Resolved from the coordinates by the API (timezone=auto). The daylight
+      // maths needs this: a browser cannot map lat/lon to a timezone.
+      utcOffsetSec: 7200,
     });
     const url = (fetchFn as unknown as { mock: { calls: [string][] } }).mock
       .calls[0][0];

@@ -73,6 +73,22 @@ import {
 } from "./lib/weather";
 import { buildPlanGpx } from "./lib/planGpx";
 import { detectClimbs } from "./lib/climbs";
+import {
+  altitudeSlowdownPct,
+  difficultyBand,
+  kmEffort,
+  meanElevationM,
+  type DifficultyBand,
+} from "./lib/course";
+import {
+  estimateFlatPace,
+  parseDuration,
+  REFERENCE_RACES,
+  solveFlatPace,
+  type CourseModel,
+  type ReferenceRaceKey,
+} from "./lib/goal";
+import { darkSpans, raceDayTimes } from "./lib/sun";
 import { compareRace, type RaceComparison } from "./lib/raceCompare";
 import { MESSAGES, initialLang, type Lang, type Messages } from "./lib/i18n";
 // Aliased: `track` is taken by the parsed-GPX state variable in GpxUpload.
@@ -153,6 +169,10 @@ type Track = {
   grades: number[];
   distanceKm: number;
   gainM: number;
+  // Total descent, same hysteresis deadband as D+ (the negated profile, so the
+  // two numbers are measured the same way and can be compared honestly).
+  // Quad damage is a real planning input on a point-to-point course.
+  lossM: number;
   profile: { km: number; ele: number }[];
   coords: { lat: number; lon: number }[]; // resampled positions, for the map
   // Aid-station km auto-detected from the file's <wpt> waypoints (usually
@@ -200,6 +220,10 @@ function buildTrack(text: string): Track {
     distanceKm: totalKm,
     gainM: cumulativeGain(
       smoothed.map((p) => p.ele),
+      D_PLUS_THRESHOLD_M,
+    ),
+    lossM: cumulativeGain(
+      smoothed.map((p) => -p.ele),
       D_PLUS_THRESHOLD_M,
     ),
     profile: smoothed.map((p, i) => ({
@@ -437,13 +461,33 @@ const btnSecondaryClass = `inline-flex items-center gap-2 rounded-lg border bord
 const alertClass =
   "rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-200 light:text-amber-800";
 
-function StatCard({ label, value }: { label: string; value: string }) {
+function StatCard({
+  label,
+  value,
+  sub,
+  subTitle,
+}: {
+  label: string;
+  value: string;
+  // Second line of course context (km-effort, descent). Optional: the card
+  // reads the same without it.
+  sub?: string;
+  subTitle?: string;
+}) {
   return (
     <div className={cardClass}>
       <div className="text-xs uppercase tracking-wider text-zinc-400 light:text-zinc-500">
         {label}
       </div>
       <div className="mt-1 text-2xl font-semibold tabular-nums">{value}</div>
+      {sub && (
+        <div
+          title={subTitle}
+          className="mt-0.5 text-sm tabular-nums text-zinc-400 light:text-zinc-600"
+        >
+          {sub}
+        </div>
+      )}
     </div>
   );
 }
@@ -551,6 +595,14 @@ function GpxUpload({
   const [terrainFactor, setTerrainFactor] = useState(
     hashPlan.tf ?? savedPlan?.terrainFactor ?? DEFAULT_TERRAIN_FACTOR,
   );
+  // Planning tools that produce a pace rather than consume one. Deliberately
+  // NOT persisted and NOT in the share link: a goal or a past 10 km is how you
+  // ARRIVED at a pace, not part of the plan you send someone. What they set
+  // (the flat pace) travels.
+  const [goalText, setGoalText] = useState("");
+  const [estOpen, setEstOpen] = useState(false);
+  const [refRace, setRefRace] = useState<ReferenceRaceKey>("10k");
+  const [refTimeText, setRefTimeText] = useState("");
   // Nutrition rates (per hour). Like the effort inputs, a shared link can
   // carry them; otherwise the sports-science mid-band defaults apply.
   const [nutriRates, setNutriRates] = useState<NutritionRates>({
@@ -1227,6 +1279,41 @@ function GpxUpload({
   // Memoized: recomputing ~7k segments on every unrelated render (typing a
   // course title, toggling a card) is wasted work, and with the sensitivity
   // variants there are five of these per plan change.
+  // Altitude. Minetti's cost data is sea-level data, and so is every input the
+  // user gives us (their flat pace, a terrain factor fitted on home runs), so
+  // nothing else in the pipeline knows that a race lived at 2500 m is slower
+  // for the same athlete. Folded into the terrain factor rather than bolted on
+  // at the end, because terrainFactor multiplies ALL moving time INCLUDING the
+  // power-hiked climbs, which is exactly where thin air hurts most. Folding it
+  // here also keeps the splits, ETAs, chart, nutrition and replay consistent
+  // with the headline by construction.
+  //
+  // The user's own terrain factor is left untouched and still displayed as
+  // theirs; this is a property of the COURSE, shown on its own line. Caveat
+  // worth knowing: if someone calibrates on runs already at altitude, their
+  // fitted factor absorbs some of this and the two would double count.
+  const meanEleM = useMemo(
+    () => (track ? meanElevationM(track.profile) : 0),
+    [track],
+  );
+  const altitudePct = altitudeSlowdownPct(meanEleM);
+  const planTerrainFactor = terrainFactor * (1 + altitudePct / 100);
+
+  // Course character, in the shorthand a trail runner already thinks in.
+  // Description only: the engine prices every metre of climb itself, so these
+  // never feed a time.
+  const courseEffortKm = track ? kmEffort(track.distanceKm, track.gainM) : 0;
+  const courseDifficulty: DifficultyBand = track
+    ? difficultyBand(track.distanceKm, track.gainM)
+    : "flat";
+  const difficultyLabel = {
+    flat: t.diffFlat,
+    rolling: t.diffRolling,
+    hilly: t.diffHilly,
+    mountainous: t.diffMountainous,
+    alpine: t.diffAlpine,
+  }[courseDifficulty];
+
   const splits: Split[] = useMemo(
     () =>
       track
@@ -1236,7 +1323,7 @@ function GpxUpload({
             enginePaceSecPerKm,
             Math.max(1, vam),
             hikeAbovePct / 100,
-            terrainFactor,
+            planTerrainFactor,
             bucketMeters,
             fadePctPerH / 100,
           )
@@ -1246,7 +1333,7 @@ function GpxUpload({
       enginePaceSecPerKm,
       vam,
       hikeAbovePct,
-      terrainFactor,
+      planTerrainFactor,
       bucketMeters,
       fadePctPerH,
     ],
@@ -1340,7 +1427,7 @@ function GpxUpload({
         displaySec * engineFactor,
         Math.max(1, vam),
         hikeAbovePct / 100,
-        terrainFactor,
+        planTerrainFactor,
         bucketMeters,
         fadePctPerH / 100,
       );
@@ -1355,7 +1442,7 @@ function GpxUpload({
     units,
     vam,
     hikeAbovePct,
-    terrainFactor,
+    planTerrainFactor,
     bucketMeters,
     fadePctPerH,
   ]);
@@ -1444,16 +1531,213 @@ function GpxUpload({
       ? "ok"
       : cutoffStatus(s.arriveSec, dwellBefore(stations, s.km), highRatio, cutoff);
   });
-  const cutoffWarnings = adjStops.flatMap((s, i) => {
+  // A missed cutoff should say what it would actually take, not just that it
+  // is missed. Same solver as the goal field, run on the course TRUNCATED at
+  // that station: the answer is a real pace for a real stretch of trail.
+  const paceToMakeCutoff = (km: number, cutoffSec: number): string | null => {
+    if (!track) return null;
+    const idx = Math.min(
+      track.distances.length - 1,
+      Math.max(1, Math.round((km * 1000) / RESAMPLE_INTERVAL_M)),
+    );
+    const targetMoving = cutoffSec - dwellBefore(stations, km);
+    if (!(targetMoving > 0)) return null;
+    const sol = solveFlatPace(
+      {
+        dists: track.distances.slice(0, idx + 1),
+        grades: track.grades.slice(0, idx),
+        vam: Math.max(1, vam),
+        transitionGrade: hikeAbovePct / 100,
+        terrainFactor: planTerrainFactor,
+        bucketMeters,
+        fadeRatePerHour: fadePctPerH / 100,
+      },
+      targetMoving,
+    );
+    return sol.kind === "ok" ? paceStr(sol.flatPaceSecPerKm) : null;
+  };
+  type CutoffWarning = { kind: "miss" | "risk"; text: string };
+  const cutoffWarnings: CutoffWarning[] = adjStops.flatMap((s, i): CutoffWarning[] => {
     const cutoff = cutoffSecs[i];
     if (cutoff == null || stopStatus[i] === "ok") return [];
     const cutoffStr = `${fmtClockShort(cutoff)}${clockAt(cutoff) ? ` (${clockAt(cutoff)})` : ""}`;
+    if (stopStatus[i] !== "miss")
+      return [
+        { kind: "risk" as const, text: t.cutoffRiskLine(`R${i + 1}`, cutoffStr) },
+      ];
+    const needed = paceToMakeCutoff(s.km, cutoff);
     return [
-      stopStatus[i] === "miss"
-        ? { kind: "miss" as const, text: t.cutoffMissLine(`R${i + 1}`, fmtClockShort(s.arriveSec), cutoffStr) }
-        : { kind: "risk" as const, text: t.cutoffRiskLine(`R${i + 1}`, cutoffStr) },
+      {
+        kind: "miss" as const,
+        text:
+          t.cutoffMissLine(
+            `R${i + 1}`,
+            fmtClockShort(s.arriveSec),
+            cutoffStr,
+          ) + (needed ? ` ${t.cutoffNeedPace(`R${i + 1}`, needed)}` : ""),
+      },
     ];
   });
+
+  // ---- Planning tools that run the model backwards -----------------------
+
+  // The course as the solver sees it: identical inputs to the forward plan
+  // (altitude included), so a solved pace and the plan it produces can never
+  // disagree.
+  const courseModel: CourseModel | null = useMemo(
+    () =>
+      track
+        ? {
+            dists: track.distances,
+            grades: track.grades,
+            vam: Math.max(1, vam),
+            transitionGrade: hikeAbovePct / 100,
+            terrainFactor: planTerrainFactor,
+            bucketMeters,
+            fadeRatePerHour: fadePctPerH / 100,
+          }
+        : null,
+    [track, vam, hikeAbovePct, planTerrainFactor, bucketMeters, fadePctPerH],
+  );
+
+  // "I want to finish in 7:30." The goal is a FINISH time, so it includes the
+  // stops the runner planned; the solver works in moving time, so the dwell
+  // comes off first and goes back on in every number shown.
+  const goalSec = parseDuration(goalText);
+  const goalSolution = useMemo(() => {
+    if (goalSec === null || !courseModel) return null;
+    return solveFlatPace(courseModel, goalSec - totalDwellSec);
+  }, [goalSec, courseModel, totalDwellSec]);
+  // Solved pace comes back in engine sec/km; the field is in display units.
+  const goalDisplayPaceSec =
+    goalSolution?.kind === "ok"
+      ? goalSolution.flatPaceSecPerKm * (units === "imperial" ? KM_PER_MI : 1)
+      : null;
+
+  // Cold start: a flat pace derived from a road race instead of guessed. Uses
+  // the course's real length, so the projection answers "for THIS race".
+  const refTimeSec = parseDuration(refTimeText);
+  const paceEstimate = useMemo(() => {
+    if (refTimeSec === null || !track) return null;
+    const km = REFERENCE_RACES.find((r) => r.key === refRace)?.km;
+    if (!km) return null;
+    return estimateFlatPace(
+      km,
+      refTimeSec,
+      track.distanceKm,
+      fadePctPerH / 100,
+    );
+  }, [refTimeSec, refRace, track, fadePctPerH]);
+  const estDisplayPaceSec = paceEstimate
+    ? paceEstimate.paceSecPerKm * (units === "imperial" ? KM_PER_MI : 1)
+    : null;
+
+  // The pace field holds whole seconds, so an applied pace is always rounded.
+  // For a GOAL that rounding has a right direction: floor (very slightly
+  // faster) lands the finish at or just under the target, where rounding up
+  // could put it just past the time the runner asked for.
+  function applyPaceSec(displaySec: number, mode: "round" | "floor" = "round") {
+    const whole = mode === "floor" ? Math.floor(displaySec) : Math.round(displaySec);
+    setPaceText(fmtPace(whole));
+    setLastValidPaceSec(whole);
+  }
+
+  // Course km at a given DWELL-ADJUSTED elapsed time. The forward map
+  // (moving time + dwell already banked) is non-decreasing in km, so a
+  // bisection inverts it exactly, dwell steps included: standing at a station
+  // is time passing at a fixed kilometre, which is precisely what the
+  // headlamp answer needs.
+  const kmAtAdjElapsed = useCallback(
+    (targetSec: number): number => {
+      const total = track?.distanceKm ?? 0;
+      if (!(total > 0) || !splits.length) return 0;
+      // Same walk as elapsedAtKm, inlined so this callback depends only on
+      // the two things it really uses (the splits and the stations).
+      const at = (km: number) => {
+        let prevEnd = 0;
+        let prevElapsed = 0;
+        for (const s of splits) {
+          const end = prevEnd + s.distanceKm;
+          if (km <= end)
+            return (
+              prevElapsed +
+              (km - prevEnd) * s.paceSecPerKm +
+              dwellBefore(stations, km)
+            );
+          prevEnd = end;
+          prevElapsed = s.elapsedSec;
+        }
+        return prevElapsed + dwellBefore(stations, km);
+      };
+      let lo = 0;
+      let hi = total;
+      for (let i = 0; i < 40; i++) {
+        const mid = (lo + hi) / 2;
+        if (at(mid) < targetSec) lo = mid;
+        else hi = mid;
+      }
+      return (lo + hi) / 2;
+    },
+    [track, splits, stations],
+  );
+
+  // ---- Daylight and headlamp ---------------------------------------------
+  // Needs a race date (for the sun) and a start time (for the clock). With
+  // only a date we still show sunrise/sunset, which is worth knowing on its
+  // own; with both we can say which kilometres are run in the dark.
+  const daylight = useMemo(() => {
+    if (!track || !/^\d{4}-\d{2}-\d{2}$/.test(raceDateText)) return null;
+    const mid = track.coords[Math.floor(track.coords.length / 2)];
+    if (!mid) return null;
+    // Prefer the forecast's own offset (resolved from the coordinates); fall
+    // back to this device's offset on that date, which is right whenever the
+    // runner is planning a race in their own timezone.
+    const utcOffsetSec =
+      weather.data?.utcOffsetSec ??
+      -new Date(`${raceDateText}T12:00:00`).getTimezoneOffset() * 60;
+    const days = raceDayTimes(
+      mid.lat,
+      mid.lon,
+      raceDateText,
+      utcOffsetSec,
+      startSec ?? 8 * 3600,
+      Math.max(60, adjFinishSec),
+    );
+    const day0 = days[0];
+    if (!day0) return null;
+    if (startSec === null) return { day0, spans: null };
+    return {
+      day0,
+      spans: darkSpans(startSec, adjFinishSec, days),
+    };
+  }, [track, raceDateText, weather.data, startSec, adjFinishSec]);
+
+  // Dark stretches expressed the way a runner plans them: kilometres, with
+  // the clock time each one starts and ends.
+  const nightSpans = useMemo(() => {
+    if (!daylight?.spans?.length) return [];
+    return daylight.spans.map((s) => ({
+      fromKm: kmAtAdjElapsed(s.fromSec),
+      toKm: kmAtAdjElapsed(s.toSec),
+      fromSec: s.fromSec,
+      toSec: s.toSec,
+    }));
+  }, [daylight, kmAtAdjElapsed]);
+  const nightDistanceKm = nightSpans.reduce(
+    (sum, s) => sum + Math.max(0, s.toKm - s.fromKm),
+    0,
+  );
+  const nightDurationSec = nightSpans.reduce(
+    (sum, s) => sum + (s.toSec - s.fromSec),
+    0,
+  );
+  const chartNightSpans = useMemo(
+    () => nightSpans.map((s) => ({ fromKm: s.fromKm, toKm: s.toKm })),
+    [nightSpans],
+  );
+  // "HH:MM" for a sun event, which is already seconds after local midnight.
+  const sunClock = (sec: number | null) =>
+    sec === null ? null : fmtWallClock(0, sec);
 
   // Per-coordinate adjusted elapsed seconds (moving + dwell steps): the
   // timeline the map replay animates along. One walk over 7k coords,
@@ -1742,12 +2026,28 @@ function GpxUpload({
       finish: `${fmtClock(adjFinishSec)}${withClock(adjFinishSec)}`,
       rangeLine: `${t.expect} ${fmtClockShort(adjRange.lowSec)} – ${fmtClockShort(adjRange.highSec)}${calibrated ? ` ${t.calibratedTag}` : ""}`,
       stats: [
-        { label: t.statDistance, value: distStr(track.distanceKm) },
-        { label: t.statGain, value: gainStr(track.gainM) },
+        {
+          label: t.statDistance,
+          value: `${distStr(track.distanceKm)} · ${t.kmEffortLabel(Math.round(courseEffortKm).toLocaleString(numLocale))}`,
+        },
+        {
+          label: t.statGain,
+          value: `${gainStr(track.gainM)} · ${t.descentSub(gainStr(track.lossM))}`,
+        },
         {
           label: t.statHike,
           value: `${distStr(hikeMeters / 1000)} (${hikePct < 10 ? hikePct.toFixed(1) : hikePct.toFixed(0)}%)`,
         },
+        // Only when there is darkness to plan for: a daylight race should not
+        // carry an empty box on a sheet meant to be read at 3 a.m.
+        ...(nightSpans.length
+          ? [
+              {
+                label: t.headlampLabel,
+                value: `${distStr(nightDistanceKm)} · ${fmtClockShort(nightDurationSec)}`,
+              },
+            ]
+          : []),
       ],
       settingsTitle: t.sheetSettings,
       settings: [
@@ -1772,6 +2072,19 @@ function GpxUpload({
           : []),
         ...(startSec !== null
           ? [{ label: t.startLabel, value: startText.trim() }]
+          : []),
+        // Sunrise/sunset belong on a paper roadbook: it is the one line you
+        // cannot recompute in your head at the aid station.
+        ...(daylight
+          ? [
+              {
+                label: t.daylightTitle,
+                value: t.sunLine(
+                  sunClock(daylight.day0.sunriseSec) ?? "--:--",
+                  sunClock(daylight.day0.sunsetSec) ?? "--:--",
+                ),
+              },
+            ]
           : []),
       ],
       profile: track.profile,
@@ -1842,6 +2155,13 @@ function GpxUpload({
           {legendLabel[g.label]}
         </span>
       ))}
+      {/* Only named once there is darkness to name. */}
+      {chartNightSpans.length > 0 && (
+        <span className="flex items-center gap-1.5">
+          <span className="inline-block h-2 w-2 rounded-sm bg-indigo-500/50" />
+          {t.legendNight}
+        </span>
+      )}
     </div>
   );
   const chartLabels = {
@@ -2000,7 +2320,7 @@ function GpxUpload({
                 </div>
               </div>
             </div>
-            <div className="mt-3">
+            <div className="mt-3 flex flex-wrap items-start gap-x-8 gap-y-4">
               <Field
                 label={t.paceLabel}
                 hint={
@@ -2030,6 +2350,134 @@ function GpxUpload({
                   </span>
                 )}
               </Field>
+
+              {/* The model, backwards. Every other surface answers "given this
+                  effort, what time?"; this one answers the question runners
+                  actually arrive with. Same engine, bisected, so a goal and
+                  its plan can never disagree. */}
+              <Field label={t.goalLabel} hint={t.goalHint}>
+                <span className="flex items-center gap-2">
+                  <input
+                    value={goalText}
+                    onChange={(e) => setGoalText(e.target.value)}
+                    placeholder="7:30"
+                    aria-label={t.goalLabel}
+                    className={`${inputClass} w-24`}
+                  />
+                  {goalDisplayPaceSec !== null && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        applyPaceSec(goalDisplayPaceSec, "floor");
+                        trackEvent("goal-apply");
+                      }}
+                      className={`rounded-md border border-emerald-600/50 px-2 py-1 text-xs font-medium text-emerald-400 transition-colors hover:bg-emerald-600 hover:text-white light:text-emerald-700 ${focusRing}`}
+                    >
+                      {t.goalApply}
+                    </button>
+                  )}
+                </span>
+                {goalText.trim() !== "" && goalSec === null && (
+                  <span className="text-xs text-rose-400 light:text-rose-600">
+                    {t.goalInvalid}
+                  </span>
+                )}
+                {goalDisplayPaceSec !== null && (
+                  <span className="text-xs text-emerald-400 light:text-emerald-700">
+                    {t.goalResult(
+                      `${fmtPace(goalDisplayPaceSec)}/${units === "imperial" ? "mi" : "km"}`,
+                    )}
+                  </span>
+                )}
+                {goalSolution?.kind === "impossible" && (
+                  <span className="text-xs text-amber-300 light:text-amber-700">
+                    {t.goalImpossible(
+                      fmtClockShort(goalSolution.floorSec + totalDwellSec),
+                    )}
+                  </span>
+                )}
+                {goalSolution?.kind === "too-slow" && (
+                  <span className="text-xs text-amber-300 light:text-amber-700">
+                    {t.goalTooSlow}
+                  </span>
+                )}
+              </Field>
+            </div>
+
+            {/* Cold start. The product thesis says the user should not have to
+                GUESS their flat pace. Calibration solves that for anyone with a
+                timestamped GPX; almost everyone else still knows a road time,
+                and a road time is a measurement too. */}
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={() => setEstOpen((v) => !v)}
+                aria-expanded={estOpen}
+                className={`flex items-center gap-1.5 rounded text-sm text-zinc-400 transition-colors hover:text-zinc-200 light:text-zinc-600 light:hover:text-zinc-900 ${focusRing}`}
+              >
+                <ChevronIcon
+                  className={`h-3.5 w-3.5 transition-transform ${estOpen ? "rotate-90" : ""}`}
+                />
+                {t.estSummary}
+              </button>
+              {estOpen && (
+                <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-3 rounded-lg border border-zinc-800 bg-zinc-900/40 p-3 light:border-zinc-200 light:bg-zinc-50">
+                  <p className="w-full text-xs text-zinc-500">{t.estIntro}</p>
+                  <label className="flex flex-col gap-1 text-sm">
+                    <span className="text-zinc-300 light:text-zinc-700">
+                      {t.estRace}
+                    </span>
+                    <select
+                      value={refRace}
+                      onChange={(e) =>
+                        setRefRace(e.target.value as ReferenceRaceKey)
+                      }
+                      className={`${inputClass} w-40`}
+                    >
+                      <option value="5k">{t.est5k}</option>
+                      <option value="10k">{t.est10k}</option>
+                      <option value="half">{t.estHalf}</option>
+                      <option value="marathon">{t.estMarathon}</option>
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-sm">
+                    <span className="text-zinc-300 light:text-zinc-700">
+                      {t.estTime}
+                    </span>
+                    <input
+                      value={refTimeText}
+                      onChange={(e) => setRefTimeText(e.target.value)}
+                      placeholder="45:00"
+                      className={`${inputClass} w-28`}
+                    />
+                  </label>
+                  {estDisplayPaceSec !== null && paceEstimate && (
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs text-emerald-400 light:text-emerald-700">
+                        {t.estResult(
+                          `${fmtPace(estDisplayPaceSec)}/${units === "imperial" ? "mi" : "km"}`,
+                          fmtClockShort(paceEstimate.roadTimeSec),
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          applyPaceSec(estDisplayPaceSec);
+                          trackEvent("estimate-apply", { race: refRace });
+                        }}
+                        className={`rounded-md border border-emerald-600/50 px-2 py-1 text-xs font-medium text-emerald-400 transition-colors hover:bg-emerald-600 hover:text-white light:text-emerald-700 ${focusRing}`}
+                      >
+                        {t.goalApply}
+                      </button>
+                    </div>
+                  )}
+                  {refTimeText.trim() !== "" && refTimeSec === null && (
+                    <span className="text-xs text-rose-400 light:text-rose-600">
+                      {t.estInvalid}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Effort sliders: ALWAYS visible on desktop — the card had acres
@@ -2390,6 +2838,7 @@ function GpxUpload({
                   km: c.fromKm,
                   label: `C${i + 1}`,
                 }))}
+                nightSpans={chartNightSpans}
                 onHoverKm={onHoverKm}
               />
             </Suspense>
@@ -2621,6 +3070,7 @@ function GpxUpload({
                     km: c.fromKm,
                     label: `C${i + 1}`,
                   }))}
+                  nightSpans={chartNightSpans}
                 />
               </div>
               <div onClick={(e) => e.stopPropagation()}>{chartLegend}</div>
@@ -2629,8 +3079,17 @@ function GpxUpload({
             )}
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label={t.statDistance} value={distStr(track.distanceKm)} />
-            <StatCard label={t.statGain} value={gainStr(track.gainM)} />
+            <StatCard
+              label={t.statDistance}
+              value={distStr(track.distanceKm)}
+              sub={`${t.kmEffortLabel(Math.round(courseEffortKm).toLocaleString(numLocale))} · ${difficultyLabel}`}
+              subTitle={t.kmEffortTitle}
+            />
+            <StatCard
+              label={t.statGain}
+              value={gainStr(track.gainM)}
+              sub={t.descentSub(gainStr(track.lossM))}
+            />
             {/* The header's promise, quantified: how much of this course the
                 plan walks instead of pretending you'll run it. */}
             <div className={cardClass}>
@@ -2672,6 +3131,18 @@ function GpxUpload({
             </div>
           </div>
           <p className="text-xs text-zinc-500">{t.rangeNote}</p>
+          {/* Altitude: silent below 1000 m (so it never appears on a lowland
+              course), stated plainly when it bites. Unlike heat this DOES move
+              the central estimate: it is a property of the course, known for
+              certain, not a forecast. */}
+          {altitudePct > 0 && (
+            <p className="text-xs text-zinc-500">
+              {t.altitudeLine(
+                gainStr(meanEleM),
+                `+${altitudePct.toFixed(1)}%`,
+              )}
+            </p>
+          )}
           {/* Race-day weather: forecast line inside the horizon, countdown
               outside it. Heat widens only the slow end of the range above. */}
           {raceDaysOut !== null && raceDaysOut >= 0 && (
@@ -2699,6 +3170,60 @@ function GpxUpload({
                   )}
                 </>
               ) : null}
+            </p>
+          )}
+          {/* Daylight. The one day-of variable a plan can know months ahead:
+              the sun is not a forecast. With a date we show sunrise/sunset;
+              add a start time and the plan says which kilometres are dark. */}
+          {daylight && (
+            <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-zinc-500">
+              <span className="font-semibold uppercase tracking-wider text-indigo-400 light:text-indigo-600">
+                {t.daylightTitle}
+              </span>
+              <span>
+                {daylight.day0.polar === "day"
+                  ? t.headlampNone
+                  : t.sunLine(
+                      sunClock(daylight.day0.sunriseSec) ?? "--:--",
+                      sunClock(daylight.day0.sunsetSec) ?? "--:--",
+                    )}
+              </span>
+              {daylight.spans === null ? (
+                <span>{t.daylightNoStart}</span>
+              ) : nightSpans.length === 0 ? (
+                <span className="text-emerald-400 light:text-emerald-600">
+                  {t.headlampNone}
+                </span>
+              ) : (
+                <span className="text-indigo-300 light:text-indigo-700">
+                  {/* One dark stretch already states its own distance, so the
+                      total would just say it twice. Totals earn their place
+                      only when the darkness comes in pieces. */}
+                  {nightSpans.length === 1
+                    ? `${t.headlampLabel}: `
+                    : `${t.headlampTotal(distStr(nightDistanceKm), fmtClockShort(nightDurationSec))} `}
+                  {nightSpans
+                    .map((s) => {
+                      const from = clockAt(s.fromSec) ?? "";
+                      const to = clockAt(s.toSec) ?? "";
+                      const text =
+                        s.fromSec <= 1
+                          ? t.headlampSpanStart(distStr(s.toKm), to)
+                          : s.toSec >= adjFinishSec - 1
+                            ? t.headlampSpanEnd(distStr(s.fromKm), from)
+                            : t.headlampSpanMid(
+                                distStr(s.fromKm),
+                                distStr(s.toKm),
+                                from,
+                                to,
+                              );
+                      return nightSpans.length === 1
+                        ? `${text} (${fmtClockShort(s.toSec - s.fromSec)})`
+                        : text;
+                    })
+                    .join(" · ")}
+                </span>
+              )}
             </p>
           )}
           {/* What a different flat pace buys on THIS course: the question

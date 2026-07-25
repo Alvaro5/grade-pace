@@ -35,6 +35,7 @@ export default function ElevationChart({
   paceLabelAt,
   aidKms,
   climbMarks,
+  nightSpans,
   onHoverKm,
 }: {
   profile: { km: number; ele: number }[];
@@ -53,6 +54,10 @@ export default function ElevationChart({
   aidKms?: number[];
   // Climb starts (metric km): amber "C#" ticks anchored at the baseline.
   climbMarks?: { km: number; label: string }[];
+  // Stretches (metric km) the plan runs in darkness, from the race date, the
+  // start time and the course's position. Drawn as indigo bands BEHIND the
+  // profile so the shape of the course still reads through them.
+  nightSpans?: { fromKm: number; toKm: number }[];
   // Reports the hovered course position (metric km, null on leave) so the
   // map can mirror it with a marker.
   onHoverKm?: (kmMetric: number | null) => void;
@@ -350,6 +355,23 @@ export default function ElevationChart({
               <rect ref={clipRectRef} x="0" y="0" width="4000" height="4000" />
             </clipPath>
           </defs>
+          {/* Night bands first: everything else paints over them, so the
+              profile keeps its grade colors and only the background darkens. */}
+          {nightSpans?.map((s, i) => {
+            const x0 = geom.x(s.fromKm);
+            const x1 = geom.x(s.toKm);
+            return (
+              <rect
+                key={`${i}-${s.fromKm}`}
+                x={Math.min(x0, x1)}
+                y={PAD_TOP}
+                width={Math.max(0, Math.abs(x1 - x0))}
+                height={plotH}
+                fill={dark ? "#6366f1" : "#4f46e5"}
+                opacity={dark ? 0.16 : 0.1}
+              />
+            );
+          })}
           {geom.yTicks.map((tk) => (
             <g key={tk.py}>
               <line

@@ -249,6 +249,58 @@ const en = {
   weatherHeat: (extra: string, fluid: string) =>
     `Heat could add up to +${extra}. Consider drinking +${fluid}.`,
   weatherError: "Race-day forecast is unavailable right now.",
+  // Course character: the shorthand every trail runner already reads races in.
+  kmEffortLabel: (n: string) => `${n} km-effort`,
+  kmEffortTitle:
+    "km-effort: distance in km plus one km for every 100 m of climb. The usual way trail races are compared, whatever units you display.",
+  descentSub: (d: string) => `${d} of descent`,
+  diffFlat: "flat",
+  diffRolling: "rolling",
+  diffHilly: "hilly",
+  diffMountainous: "mountainous",
+  diffAlpine: "alpine",
+  altitudeLine: (mean: string, pct: string) =>
+    `This course sits at ${mean} on average, so thin air adds ${pct} to the plan.`,
+  // Goal solver: the model run backwards.
+  goalLabel: "Goal finish",
+  goalHint: "H:MM. Solves for the flat pace that gets you there on this course.",
+  goalResult: (pace: string) => `Needs ${pace} on the flat.`,
+  goalApply: "Use it",
+  goalImpossible: (floor: string) =>
+    `Out of reach on this course: the climbs alone cost ${floor}, even if the rest were free.`,
+  goalTooSlow: "That is slower than walking the whole course.",
+  goalInvalid: "Enter a goal like 7:30.",
+  // Cold start: a flat pace measured from a race instead of guessed.
+  estSummary: "I don't know my flat pace",
+  estIntro:
+    "Enter a road race you have actually run. Riegel's endurance curve projects it to this distance.",
+  estRace: "Race",
+  estTime: "Your time",
+  est5k: "5 km",
+  est10k: "10 km",
+  estHalf: "Half marathon",
+  estMarathon: "Marathon",
+  estResult: (pace: string, road: string) =>
+    `≈ ${pace} flat. On flat road of this length you would run about ${road}.`,
+  estInvalid: "Enter a time like 45:00.",
+  // Daylight and headlamp planning.
+  daylightTitle: "Daylight",
+  sunLine: (rise: string, set: string) => `Sunrise ${rise}, sunset ${set}.`,
+  daylightNoStart:
+    "Add a start time to see which kilometres you run in the dark.",
+  headlampLabel: "Headlamp",
+  headlampNone: "You run the whole race in daylight.",
+  headlampTotal: (dist: string, dur: string) => `Headlamp for ${dist}, ${dur}:`,
+  headlampSpanStart: (toKm: string, at: string) =>
+    `the start to ${toKm}, until ${at}`,
+  headlampSpanEnd: (fromKm: string, at: string) =>
+    `${fromKm} to the finish, from ${at}`,
+  headlampSpanMid: (fromKm: string, toKm: string, from: string, to: string) =>
+    `${fromKm} to ${toKm}, ${from} to ${to}`,
+  legendNight: "night",
+  // What a missed cutoff would actually take.
+  cutoffNeedPace: (station: string, pace: string) =>
+    `${station} would need ${pace} on the flat.`,
   finishClock: (clock: string) => `finish ≈ ${clock}`,
   cutoffLabel: "Cutoffs",
   cutoffPlaceholder: "e.g. 5:30, 8:00",
@@ -502,6 +554,56 @@ const fr: Messages = {
   weatherHeat: (extra: string, fluid: string) =>
     `La chaleur peut ajouter jusqu'à +${extra}. Pensez à boire +${fluid}.`,
   weatherError: "Météo du jour J indisponible pour le moment.",
+  kmEffortLabel: (n: string) => `${n} km-effort`,
+  kmEffortTitle:
+    "km-effort : la distance en km plus un km par 100 m de dénivelé positif. La référence pour comparer deux courses, quelles que soient les unités affichées.",
+  descentSub: (d: string) => `${d} de descente`,
+  diffFlat: "plat",
+  diffRolling: "vallonné",
+  diffHilly: "accidenté",
+  diffMountainous: "montagneux",
+  diffAlpine: "alpin",
+  altitudeLine: (mean: string, pct: string) =>
+    `Ce parcours se situe à ${mean} en moyenne : l'altitude ajoute ${pct} au plan.`,
+  goalLabel: "Objectif",
+  goalHint:
+    "H:MM. Le plan calcule l'allure sur plat qui vous y amène sur ce parcours.",
+  goalResult: (pace: string) => `Demande ${pace} sur plat.`,
+  goalApply: "Utiliser",
+  goalImpossible: (floor: string) =>
+    `Hors de portée ici : les montées seules coûtent ${floor}, même si le reste était gratuit.`,
+  goalTooSlow: "C'est plus lent que de marcher tout le parcours.",
+  goalInvalid: "Entrez un objectif comme 7:30.",
+  estSummary: "Je ne connais pas mon allure sur plat",
+  estIntro:
+    "Entrez une course sur route que vous avez réellement faite. La courbe d'endurance de Riegel la projette sur cette distance.",
+  estRace: "Course",
+  estTime: "Votre temps",
+  est5k: "5 km",
+  est10k: "10 km",
+  estHalf: "Semi-marathon",
+  estMarathon: "Marathon",
+  estResult: (pace: string, road: string) =>
+    `≈ ${pace} sur plat. Sur route plate de cette longueur, vous feriez environ ${road}.`,
+  estInvalid: "Entrez un temps comme 45:00.",
+  daylightTitle: "Lumière du jour",
+  sunLine: (rise: string, set: string) =>
+    `Lever du soleil ${rise}, coucher ${set}.`,
+  daylightNoStart:
+    "Ajoutez une heure de départ pour voir quels kilomètres se courent de nuit.",
+  headlampLabel: "Frontale",
+  headlampNone: "Vous courez toute la course de jour.",
+  headlampTotal: (dist: string, dur: string) =>
+    `Frontale sur ${dist}, ${dur} :`,
+  headlampSpanStart: (toKm: string, at: string) =>
+    `du départ au ${toKm}, jusqu'à ${at}`,
+  headlampSpanEnd: (fromKm: string, at: string) =>
+    `du ${fromKm} à l'arrivée, à partir de ${at}`,
+  headlampSpanMid: (fromKm: string, toKm: string, from: string, to: string) =>
+    `du ${fromKm} au ${toKm}, de ${from} à ${to}`,
+  legendNight: "nuit",
+  cutoffNeedPace: (station: string, pace: string) =>
+    `${station} demanderait ${pace} sur plat.`,
   finishClock: (clock: string) => `arrivée ≈ ${clock}`,
   cutoffLabel: "Barrières",
   cutoffPlaceholder: "ex. 5:30, 8:00",
@@ -751,6 +853,55 @@ const es: Messages = {
   weatherHeat: (extra: string, fluid: string) =>
     `El calor puede añadir hasta +${extra}. Considera beber +${fluid}.`,
   weatherError: "Pronóstico no disponible por ahora.",
+  kmEffortLabel: (n: string) => `${n} km-esfuerzo`,
+  kmEffortTitle:
+    "km-esfuerzo: la distancia en km más un km por cada 100 m de desnivel positivo. La referencia para comparar carreras, sean cuales sean las unidades mostradas.",
+  descentSub: (d: string) => `${d} de bajada`,
+  diffFlat: "llano",
+  diffRolling: "ondulado",
+  diffHilly: "quebrado",
+  diffMountainous: "montañoso",
+  diffAlpine: "alpino",
+  altitudeLine: (mean: string, pct: string) =>
+    `Este recorrido está a ${mean} de media, así que la altitud añade ${pct} al plan.`,
+  goalLabel: "Objetivo",
+  goalHint:
+    "H:MM. El plan calcula el ritmo en llano que te lleva ahí en este recorrido.",
+  goalResult: (pace: string) => `Exige ${pace} en llano.`,
+  goalApply: "Usarlo",
+  goalImpossible: (floor: string) =>
+    `Fuera de alcance aquí: solo las subidas cuestan ${floor}, aunque el resto fuera gratis.`,
+  goalTooSlow: "Eso es más lento que caminar todo el recorrido.",
+  goalInvalid: "Escribe un objetivo como 7:30.",
+  estSummary: "No sé mi ritmo en llano",
+  estIntro:
+    "Escribe una carrera en asfalto que hayas corrido de verdad. La curva de resistencia de Riegel la proyecta a esta distancia.",
+  estRace: "Carrera",
+  estTime: "Tu tiempo",
+  est5k: "5 km",
+  est10k: "10 km",
+  estHalf: "Media maratón",
+  estMarathon: "Maratón",
+  estResult: (pace: string, road: string) =>
+    `≈ ${pace} en llano. En asfalto llano de esta distancia harías unas ${road}.`,
+  estInvalid: "Escribe un tiempo como 45:00.",
+  daylightTitle: "Luz del día",
+  sunLine: (rise: string, set: string) => `Amanece ${rise}, anochece ${set}.`,
+  daylightNoStart:
+    "Añade una hora de salida para ver qué kilómetros corres de noche.",
+  headlampLabel: "Frontal",
+  headlampNone: "Corres toda la carrera con luz.",
+  headlampTotal: (dist: string, dur: string) =>
+    `Frontal durante ${dist}, ${dur}:`,
+  headlampSpanStart: (toKm: string, at: string) =>
+    `de la salida al ${toKm}, hasta ${at}`,
+  headlampSpanEnd: (fromKm: string, at: string) =>
+    `del ${fromKm} a la meta, desde ${at}`,
+  headlampSpanMid: (fromKm: string, toKm: string, from: string, to: string) =>
+    `del ${fromKm} al ${toKm}, de ${from} a ${to}`,
+  legendNight: "noche",
+  cutoffNeedPace: (station: string, pace: string) =>
+    `${station} exigiría ${pace} en llano.`,
   finishClock: (clock: string) => `llegada ≈ ${clock}`,
   cutoffLabel: "Cortes",
   cutoffPlaceholder: "ej. 5:30, 8:00",
@@ -1003,6 +1154,56 @@ const de: Messages = {
   weatherHeat: (extra: string, fluid: string) =>
     `Hitze kann bis zu +${extra} kosten. Denk an +${fluid} mehr Flüssigkeit.`,
   weatherError: "Renntag-Vorhersage derzeit nicht verfügbar.",
+  kmEffortLabel: (n: string) => `${n} km-effektiv`,
+  kmEffortTitle:
+    "km-effektiv: Distanz in km plus ein km je 100 Höhenmeter Anstieg. Der übliche Vergleichswert für Trailrennen, unabhängig von den angezeigten Einheiten.",
+  descentSub: (d: string) => `${d} Abstieg`,
+  diffFlat: "flach",
+  diffRolling: "wellig",
+  diffHilly: "hügelig",
+  diffMountainous: "bergig",
+  diffAlpine: "alpin",
+  altitudeLine: (mean: string, pct: string) =>
+    `Diese Strecke liegt im Mittel auf ${mean}, die dünne Luft kostet ${pct} zusätzlich.`,
+  goalLabel: "Zielzeit",
+  goalHint:
+    "H:MM. Der Plan löst nach der Flachpace, die dich auf dieser Strecke dorthin bringt.",
+  goalResult: (pace: string) => `Verlangt ${pace} im Flachen.`,
+  goalApply: "Übernehmen",
+  goalImpossible: (floor: string) =>
+    `Hier nicht erreichbar: allein die Anstiege kosten ${floor}, selbst wenn der Rest gratis wäre.`,
+  goalTooSlow: "Das ist langsamer, als die ganze Strecke zu gehen.",
+  goalInvalid: "Zielzeit wie 7:30 eingeben.",
+  estSummary: "Ich kenne meine Flachpace nicht",
+  estIntro:
+    "Trage ein Straßenrennen ein, das du wirklich gelaufen bist. Riegels Ausdauerkurve rechnet es auf diese Distanz hoch.",
+  estRace: "Rennen",
+  estTime: "Deine Zeit",
+  est5k: "5 km",
+  est10k: "10 km",
+  estHalf: "Halbmarathon",
+  estMarathon: "Marathon",
+  estResult: (pace: string, road: string) =>
+    `≈ ${pace} im Flachen. Auf flacher Straße dieser Länge liefest du etwa ${road}.`,
+  estInvalid: "Zeit wie 45:00 eingeben.",
+  daylightTitle: "Tageslicht",
+  sunLine: (rise: string, set: string) =>
+    `Sonnenaufgang ${rise}, Sonnenuntergang ${set}.`,
+  daylightNoStart:
+    "Startzeit eintragen, um zu sehen, welche Kilometer im Dunkeln liegen.",
+  headlampLabel: "Stirnlampe",
+  headlampNone: "Du läufst das ganze Rennen bei Tageslicht.",
+  headlampTotal: (dist: string, dur: string) =>
+    `Stirnlampe für ${dist}, ${dur}:`,
+  headlampSpanStart: (toKm: string, at: string) =>
+    `vom Start bis ${toKm}, bis ${at}`,
+  headlampSpanEnd: (fromKm: string, at: string) =>
+    `von ${fromKm} bis ins Ziel, ab ${at}`,
+  headlampSpanMid: (fromKm: string, toKm: string, from: string, to: string) =>
+    `von ${fromKm} bis ${toKm}, ${from} bis ${to}`,
+  legendNight: "Nacht",
+  cutoffNeedPace: (station: string, pace: string) =>
+    `${station} würde ${pace} im Flachen verlangen.`,
   finishClock: (clock: string) => `Ziel ≈ ${clock}`,
   cutoffLabel: "Cut-offs",
   cutoffPlaceholder: "z. B. 5:30, 8:00",
@@ -1253,6 +1454,55 @@ const it: Messages = {
   weatherHeat: (extra: string, fluid: string) =>
     `Il caldo può aggiungere fino a +${extra}. Considera di bere +${fluid} in più.`,
   weatherError: "Previsioni al momento non disponibili.",
+  kmEffortLabel: (n: string) => `${n} km-sforzo`,
+  kmEffortTitle:
+    "km-sforzo: la distanza in km più un km ogni 100 m di dislivello positivo. Il riferimento per confrontare le gare, qualunque unità sia visualizzata.",
+  descentSub: (d: string) => `${d} di discesa`,
+  diffFlat: "pianeggiante",
+  diffRolling: "ondulato",
+  diffHilly: "mosso",
+  diffMountainous: "montuoso",
+  diffAlpine: "alpino",
+  altitudeLine: (mean: string, pct: string) =>
+    `Questo percorso sta in media a ${mean}: l'aria rarefatta aggiunge ${pct} al piano.`,
+  goalLabel: "Obiettivo",
+  goalHint:
+    "H:MM. Il piano ricava il passo in piano che ti porta lì su questo percorso.",
+  goalResult: (pace: string) => `Richiede ${pace} in piano.`,
+  goalApply: "Usalo",
+  goalImpossible: (floor: string) =>
+    `Fuori portata qui: le sole salite costano ${floor}, anche se il resto fosse gratis.`,
+  goalTooSlow: "È più lento che camminare tutto il percorso.",
+  goalInvalid: "Inserisci un obiettivo come 7:30.",
+  estSummary: "Non conosco il mio passo in piano",
+  estIntro:
+    "Inserisci una gara su strada che hai davvero corso. La curva di resistenza di Riegel la proietta su questa distanza.",
+  estRace: "Gara",
+  estTime: "Il tuo tempo",
+  est5k: "5 km",
+  est10k: "10 km",
+  estHalf: "Mezza maratona",
+  estMarathon: "Maratona",
+  estResult: (pace: string, road: string) =>
+    `≈ ${pace} in piano. Su strada piana di questa lunghezza faresti circa ${road}.`,
+  estInvalid: "Inserisci un tempo come 45:00.",
+  daylightTitle: "Luce del giorno",
+  sunLine: (rise: string, set: string) => `Alba ${rise}, tramonto ${set}.`,
+  daylightNoStart:
+    "Aggiungi un orario di partenza per vedere quali chilometri corri al buio.",
+  headlampLabel: "Frontale",
+  headlampNone: "Corri tutta la gara con la luce.",
+  headlampTotal: (dist: string, dur: string) =>
+    `Frontale per ${dist}, ${dur}:`,
+  headlampSpanStart: (toKm: string, at: string) =>
+    `dalla partenza al ${toKm}, fino alle ${at}`,
+  headlampSpanEnd: (fromKm: string, at: string) =>
+    `dal ${fromKm} all'arrivo, dalle ${at}`,
+  headlampSpanMid: (fromKm: string, toKm: string, from: string, to: string) =>
+    `dal ${fromKm} al ${toKm}, dalle ${from} alle ${to}`,
+  legendNight: "notte",
+  cutoffNeedPace: (station: string, pace: string) =>
+    `${station} richiederebbe ${pace} in piano.`,
   finishClock: (clock: string) => `arrivo ≈ ${clock}`,
   cutoffLabel: "Cancelli",
   cutoffPlaceholder: "es. 5:30, 8:00",

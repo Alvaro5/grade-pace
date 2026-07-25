@@ -825,6 +825,74 @@
   - 158 unit tests + 5 e2e. Skipped again on re-triage: caffeine back-half
     weighting, fullscreen-map hover sync (unchanged reasoning).
 
+- **Discovery round: daylight, course character, and the model run backwards.**
+  Aimed at a first-time visitor arriving from the pinned post: give them the
+  vocabulary they already think in, and answer the questions they arrive with.
+  - *Daylight and headlamp windows* (`src/lib/sun.ts`, +20 tests). Closed-form
+    sunrise-equation astronomy, no API and no key, so it works months out,
+    which is exactly when a race is planned and when a forecast cannot help.
+    Civil twilight (sun at −6°), NOT geometric sunset, is the threshold: that
+    is when you actually stop seeing the trail. `darkSpans` intersects the
+    plan's timeline with the night, handling pre-dawn starts, overnight races
+    and multi-day events; `raceDayTimes` supplies one entry per calendar day
+    the race can touch. Days not supplied are assumed LIGHT, so an
+    under-supplied caller can only lose darkness it never computed, never
+    invent it. Verified against published tables (London midsummer, Paris
+    midwinter, NYC equinox) to within ~2 min, which the module header states
+    plainly instead of over-claiming. UI: indigo night bands behind the
+    elevation profile (both inline and fullscreen), a "night" legend chip that
+    only appears when there is night, a daylight line under the stats, and the
+    sunrise/sunset row plus a headlamp stat on the PDF sheet. Timezone comes
+    from the forecast's `utc_offset_seconds` when the race is inside the
+    weather horizon (the browser cannot map lat/lon to a timezone), else the
+    device's own offset for that date. Live-verified on Imperial, 19 Sep 2026,
+    06:00 start: "Frontale: du départ au 10.22 km, jusqu'à 07:02 (1:02)" with
+    the band ending at km 10.2, civil dawn 31 min before the 07:33 sunrise.
+  - *Goal-time solver* (`src/lib/goal.ts`). The model run backwards: bisection
+    on flat pace against the SAME forward engine, so a goal and the plan it
+    produces can never disagree. The goal is a finish time, so the dwell comes
+    off before solving and back on in every number shown. Honest failure
+    modes: above the hike gate the model power-hikes at fixed VAM and that
+    time does not shrink, so every course has a floor. An out-of-reach goal
+    reports the floor ("the climbs alone cost H:MM") instead of a fantasy
+    pace. Applied pace floors rather than rounds, so "use it" lands at or just
+    under the goal. Live-verified: goal 7:00 → 5:26/km → finish 6:59:26.
+  - *Required pace for a missed cutoff.* Same solver on the course TRUNCATED
+    at that station, so a rose cutoff chip now says what it would actually
+    take. Verified: R3 at 47 km, barrier 4:30, arrival 4:55 → "R3 demanderait
+    4:56/km sur plat" (25 min over 47 km ≈ 30 s/km, consistent).
+  - *Flat pace from a road result* (Riegel, in `goal.ts`). The other half of
+    the north star: calibration measures the terrain factor for anyone with a
+    timestamped GPX, and this measures the flat pace for the far larger group
+    who just know a 10 km time. Piecewise exponent (1.06 road, 1.10 past the
+    marathon, since one exponent does not cover 10 km to 100 km). Riegel's
+    average already prices the fatigue of a race that long and the engine then
+    adds its own fade, so the fade the engine will re-add is divided back out
+    using Riegel's own predicted duration. Collapsed "I don't know my flat
+    pace" panel in the pace card.
+  - *Course character* (`src/lib/course.ts`, +10 tests). km-effort
+    (km + D+/100) and a difficulty band from climb density, both DESCRIPTION
+    only, never inputs to the time model (the engine already prices every
+    metre of climb). Bands validated against real races before shipping: road
+    marathon → flat, Imperial → rolling, 25 Bosses and UTMB → mountainous,
+    an 80 m/km skyrace → alpine. Plus total DESCENT, measured with the same
+    5 m hysteresis as D+ so the two are comparable. Both ride as sub-lines on
+    the existing stat cards (no new cards) and on the PDF.
+  - *Altitude* (**HEADLINE MOVES, but only above 1000 m**: Fontainebleau and
+    every other lowland course are untouched, so the landing number is
+    unchanged). Minetti's cost data is sea-level data, and so is every input
+    the user gives, so nothing in the pipeline knew a race lived at 2500 m.
+    3%/1000 m above 1000 m, capped 12%, keyed to distance-weighted MEAN
+    elevation (a course that touches 2500 m once is not a 2500 m course).
+    Folded into the terrain factor rather than added at the end, because that
+    multiplier already covers ALL moving time including the power-hiked
+    climbs, which is where thin air hurts most, and it keeps splits, ETAs,
+    nutrition, replay and the headline consistent by construction. The user's
+    own terrain factor is untouched and still shown as theirs; altitude gets
+    its own line. Known interaction, documented in code: someone who
+    calibrates on runs already at altitude would double count.
+  - 210 unit tests (was 158). All new copy in five languages.
+
 ## Next
 - **Owner-gated** (explicitly deferred, do not start without a decision):
   mobile real-device pass; custom domain.
