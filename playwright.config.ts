@@ -9,6 +9,12 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:4173",
     locale: "en-US",
+    // Pinned: the daylight feature falls back to the DEVICE's UTC offset when
+    // no forecast is available, so an unpinned timezone makes sunrise depend
+    // on where the runner (or the CI box) happens to be. CI runs in UTC and a
+    // laptop usually does not, which is precisely how this drifted green
+    // locally and red on CI. Paris matches the bundled Fontainebleau courses.
+    timezoneId: "Europe/Paris",
   },
   webServer: {
     command: "npm run build && npm run preview -- --port 4173 --strictPort",

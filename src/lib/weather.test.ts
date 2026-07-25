@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   daysUntil,
   fetchRaceWeather,
+  fetchUtcOffsetSec,
   heatFluidBumpMlPerH,
   heatSlowdownPct,
   HEAT_PCT_CAP,
@@ -50,6 +51,45 @@ describe("heatFluidBumpMlPerH", () => {
   });
 });
 
+describe("fetchUtcOffsetSec", () => {
+  it("resolves the course timezone from coordinates, rounded for privacy", async () => {
+    const fetchFn = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({ utc_offset_seconds: 7200 }),
+    })) as unknown as typeof fetch;
+    expect(await fetchUtcOffsetSec(48.404871, 2.691234, fetchFn)).toBe(7200);
+    const url = (fetchFn as unknown as { mock: { calls: [string][] } }).mock
+      .calls[0][0];
+    expect(url).toContain("latitude=48.40");
+    expect(url).toContain("timezone=auto");
+    expect(url).not.toContain("48.404871");
+  });
+
+  it("returns null on failure so the caller keeps its device fallback", async () => {
+    const bad = vi.fn(async () => ({ ok: false })) as unknown as typeof fetch;
+    expect(await fetchUtcOffsetSec(48, 2, bad)).toBeNull();
+    const missing = vi.fn(async () => ({
+      ok: true,
+      json: async () => ({}),
+    })) as unknown as typeof fetch;
+    expect(await fetchUtcOffsetSec(48, 2, missing)).toBeNull();
+    const thrown = vi.fn(async () => {
+      throw new Error("offline");
+    }) as unknown as typeof fetch;
+    expect(await fetchUtcOffsetSec(48, 2, thrown)).toBeNull();
+  });
+
+  it("handles a zero and a negative offset as real values, not falsy ones", async () => {
+    const at = (v: number) =>
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({ utc_offset_seconds: v }),
+      })) as unknown as typeof fetch;
+    expect(await fetchUtcOffsetSec(51, 0, at(0))).toBe(0); // London, winter
+    expect(await fetchUtcOffsetSec(37, -122, at(-25200))).toBe(-25200); // PDT
+  });
+});
+
 describe("fetchRaceWeather", () => {
   const daily = {
     temperature_2m_max: [27.3],
@@ -61,7 +101,7 @@ describe("fetchRaceWeather", () => {
   it("requests a rounded coordinate for the exact date and parses the day", async () => {
     const fetchFn = vi.fn(async () => ({
       ok: true,
-      json: async () => ({ daily }),
+      json: async () => ({ daily, utc_offset_seconds: 7200 }),
     })) as unknown as typeof fetch;
     const w = await fetchRaceWeather(48.404871, 2.691234, "2026-09-12", fetchFn);
     expect(w).toEqual({
@@ -69,6 +109,9 @@ describe("fetchRaceWeather", () => {
       tMinC: 13.9,
       precipProbPct: 20,
       windMaxKmh: 18.4,
+      // Resolved from the coordinates by the API (timezone=auto). The daylight
+      // maths needs this: a browser cannot map lat/lon to a timezone.
+      utcOffsetSec: 7200,
     });
     const url = (fetchFn as unknown as { mock: { calls: [string][] } }).mock
       .calls[0][0];

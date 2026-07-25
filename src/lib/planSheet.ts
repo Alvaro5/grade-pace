@@ -28,7 +28,9 @@ export type PlanSheetData = {
   finishLabel: string;
   finish: string;
   rangeLine: string;
-  stats: { label: string; value: string }[];
+  // `sub` is the second line of course context (km-effort, descent), kept on
+  // its own line so a long chip cannot break mid-word.
+  stats: { label: string; value: string; sub?: string }[];
   settingsTitle: string;
   settings: { label: string; value: string }[];
   // Smoothed profile at even spacing, metric; drawn with the app's grade
@@ -43,7 +45,26 @@ export type PlanSheetData = {
   climbsTable?: SheetTable | null;
   nutritionTable: SheetTable | null;
   splitsTable: SheetTable;
+  // The cut-out pace band: the one thing that leaves the paper and goes on
+  // the runner. Deliberately NOT the full splits table, which is 69 rows and
+  // unreadable at km 55: only round distances and the aid stations, which is
+  // what anybody actually checks against mid-race.
+  paceBand?: PaceBand | null;
   footer: string;
+};
+
+export type PaceBandCell = {
+  dist: string;
+  time: string;
+  clock?: string;
+  kind: "mark" | "aid" | "finish";
+  night?: boolean;
+};
+
+export type PaceBand = {
+  title: string;
+  note: string;
+  cells: PaceBandCell[];
 };
 
 // Same two-window coloring idea as the dashboard chart: wide band for stable
@@ -177,11 +198,33 @@ ${notes}
 </section>`;
 }
 
+// The band renders as a dashed-border strip of cells so it can be cut out in
+// one straight line and taped to a bottle or a wrist. Aid stations and dark
+// stretches are tinted, because those are the two things you look for.
+function paceBandHtml(band: PaceBand | null | undefined): string {
+  if (!band || band.cells.length === 0) return "";
+  const cells = band.cells
+    .map(
+      (c) =>
+        `<div class="bandcell${c.kind === "aid" ? " aid" : ""}${c.kind === "finish" ? " fin" : ""}${c.night ? " night" : ""}">
+<div class="banddist">${esc(c.dist)}</div>
+<div class="bandtime">${esc(c.time)}</div>
+${c.clock ? `<div class="bandclock">${esc(c.clock)}</div>` : ""}
+</div>`,
+    )
+    .join("\n");
+  return `<section class="bandsection">
+<h2>${esc(band.title)}</h2>
+<div class="band">${cells}</div>
+<p class="note">${esc(band.note)}</p>
+</section>`;
+}
+
 export function buildPlanSheetHtml(d: PlanSheetData): string {
   const statChips = d.stats
     .map(
       (s) =>
-        `<div class="stat"><div class="statlabel">${esc(s.label)}</div><div class="statvalue">${esc(s.value)}</div></div>`,
+        `<div class="stat"><div class="statlabel">${esc(s.label)}</div><div class="statvalue">${esc(s.value)}</div>${s.sub ? `<div class="statsub">${esc(s.sub)}</div>` : ""}</div>`,
     )
     .join("\n");
   const settings = d.settings
@@ -225,6 +268,7 @@ h1 { font-size: 24px; letter-spacing: -0.02em; color: #18181b; }
 .stat { flex: 1; min-width: 120px; border: 1px solid #e4e4e7; border-radius: 10px; padding: 8px 12px; }
 .statlabel { font-size: 10px; font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; color: #71717a; }
 .statvalue { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.statsub { font-size: 11px; color: #71717a; font-variant-numeric: tabular-nums; }
 .settings { margin-top: 10px; font-size: 12px; color: #52525b; }
 .settings b { color: #27272a; font-weight: 600; }
 .sep { margin: 0 8px; color: #d4d4d8; }
@@ -244,6 +288,23 @@ tbody tr:nth-child(even) td { background: #fafafa; }
 tr { break-inside: avoid; }
 tr.total td { font-weight: 700; border-top: 1.5px solid #d4d4d8; background: #ffffff; }
 .note { margin-top: 6px; font-size: 11px; color: #71717a; }
+/* Cut-out pace band */
+.bandsection { break-inside: avoid; }
+/* Grid, not flex: a wrapped last row must keep the same cell width as the
+   rows above it, or two leftover checkpoints stretch across the whole strip
+   and it stops reading as a band. */
+.band { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  border: 1.5px dashed #a1a1aa; border-radius: 8px; padding: 2px; background: #ffffff; }
+.bandcell { text-align: center; padding: 5px 2px;
+  border-right: 1px solid #e4e4e7; font-variant-numeric: tabular-nums; }
+.bandcell.aid { background: #fffbeb; }
+.bandcell.fin { background: #ecfdf5; }
+.bandcell.night { box-shadow: inset 0 -3px 0 #6366f1; }
+.banddist { font-size: 10px; font-weight: 700; color: #71717a; }
+.bandcell.aid .banddist { color: #b45309; }
+.bandcell.fin .banddist { color: #047857; }
+.bandtime { font-size: 15px; font-weight: 700; color: #18181b; }
+.bandclock { font-size: 10px; color: #71717a; }
 footer { margin-top: 28px; font-size: 11px; color: #a1a1aa; text-align: center; }
 @media print {
   body { padding: 0; font-size: 11.5px; }
@@ -280,6 +341,7 @@ ${statChips}
 ${profileSvg(d)}
 <div class="legendrow">${legend}</div>
 </figure>
+${paceBandHtml(d.paceBand)}
 ${d.aidTable ? table(d.aidTable) : ""}
 ${d.climbsTable ? table(d.climbsTable) : ""}
 ${d.nutritionTable ? table(d.nutritionTable) : ""}

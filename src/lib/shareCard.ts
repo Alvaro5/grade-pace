@@ -9,6 +9,7 @@
 
 import { fmtClock, fmtClockShort, fmtPace } from "./format";
 import { gradeColor } from "./gradeColor";
+import { difficultyBand, kmEffort } from "./course";
 
 export type ShareCardData = {
   title: string;
@@ -26,6 +27,9 @@ export type ShareCardData = {
   units?: "metric" | "imperial"; // display units; data stays metric. Default metric.
   hikeAboveGrade?: number; // the plan's hike gate — rose on the profile means "walk here"
   aidKms?: number[]; // aid-station positions (metric km) → amber ticks on the profile
+  // Stretches run in darkness (metric km) → indigo bands behind the profile,
+  // the same language the app uses on screen.
+  nightSpans?: { fromKm: number; toKm: number }[];
 };
 
 const KM_PER_MI = 1.609344;
@@ -146,6 +150,10 @@ export function buildShareCardSvg(d: ShareCardData): string {
     : `${fmtPace(d.avgPaceSecPerKm)}/km`;
   const hike = `${Math.round(d.hikePct)}%`;
   const site = esc(d.siteUrl);
+  // Course character, computed here from the numbers the card already has, so
+  // it needs no new parameter and stays English like the rest of the card
+  // (single brand surface, whatever language the app is in).
+  const character = `${Math.round(kmEffort(d.distanceKm, d.gainM))} km-effort · ${difficultyBand(d.distanceKm, d.gainM)}`;
 
   const stat = (x: number, label: string, value: string) =>
     `  <text x="${x}" y="430" font-family="${FONT}" font-size="18" font-weight="600" letter-spacing="1.5" fill="#71717a">${label}</text>
@@ -179,8 +187,9 @@ export function buildShareCardSvg(d: ShareCardData): string {
   </g>
   <text x="148" y="95" font-family="${FONT}" font-size="34" font-weight="700" fill="#fafafa">GradePace</text>
 
-  <!-- course title -->
-  <text x="80" y="200" font-family="${FONT}" font-size="50" font-weight="800" fill="#fafafa">${title}</text>
+  <!-- course title + the shorthand a trail runner sizes a race up in -->
+  <text x="80" y="192" font-family="${FONT}" font-size="50" font-weight="800" fill="#fafafa">${title}</text>
+  <text x="80" y="222" font-family="${FONT}" font-size="21" font-weight="600" fill="#71717a">${esc(character)}</text>
 
   <!-- hero: projected finish (+ honest range when provided) -->
   <text x="80" y="262" font-family="${FONT}" font-size="20" font-weight="600" letter-spacing="2" fill="#71717a">PROJECTED FINISH</text>
@@ -195,6 +204,18 @@ ${stat(80, "DISTANCE", dist)}
 ${stat(340, "ELEV GAIN", gain)}
 ${stat(600, "AVG PACE", pace)}
 ${stat(860, "POWER-HIKE", hike)}
+
+  <!-- night: indigo bands behind the profile, so the dark kilometres read at
+       a glance in the image people actually share -->
+${(d.nightSpans ?? [])
+    .filter((s) => d.distanceKm > 0 && s.toKm > s.fromKm)
+    .map((s) => {
+      const x0 = PX0 + (Math.max(0, s.fromKm) / d.distanceKm) * (PX1 - PX0);
+      const x1 =
+        PX0 + (Math.min(d.distanceKm, s.toKm) / d.distanceKm) * (PX1 - PX0);
+      return `  <rect x="${x0.toFixed(1)}" y="${PY_TOP - 10}" width="${(x1 - x0).toFixed(1)}" height="${PY_BOTTOM - PY_TOP + 20}" fill="#6366f1" opacity="0.22"/>`;
+    })
+    .join("\n")}
 
   <!-- elevation profile -->
   <path d="${area}" fill="url(#ele)"/>

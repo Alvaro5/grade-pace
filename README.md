@@ -80,8 +80,24 @@ warnings, wall-clock ETAs from your start time, and, within 16 days of your
 race date, a race-day forecast that widens the slow end of the range when heat
 is coming and suggests a fluid bump.
 
+Set a race date and a start time and the plan also tells you **which kilometres
+you run in the dark**: sunrise, sunset, and the headlamp window, shaded on the
+elevation profile. It is closed-form astronomy rather than an API, so it works
+months out, and it uses civil twilight rather than sunset, because that is when
+you actually stop seeing the trail.
+
+You can also run the model **backwards**. Type a goal finish and GradePace
+solves the same engine for the flat pace that gets you there on that course —
+or tells you the goal is out of reach and what the climbs alone cost, since
+above the hike gate the time does not shrink no matter how fast you run. Miss a
+cutoff and the warning says what pace would have made it. And if you don't know
+your flat pace at all, enter a road race you have run: Riegel's endurance curve
+projects it to your race distance.
+
 You can share a plan as an image, a link that carries your settings, a
-printable race-day PDF, or a watch-ready GPX whose waypoints carry your
+printable race-day PDF (which includes a **cut-out pace band** of round
+distances and aid stations, times and clock, ready to tape to a bottle), or a
+watch-ready GPX whose waypoints carry your
 projected ETAs. The interface speaks English, French, Spanish, German, and
 Italian.
 
@@ -143,6 +159,12 @@ src/
                        overrides), wall-clock ETAs, cutoff-barrier warnings.
   lib/weather.ts       Race-day forecast (Open-Meteo) + heat adjustments:
                        slow-end range widening and a fluid-bump suggestion.
+  lib/sun.ts           Sunrise/sunset/civil twilight (closed form, no API) and
+                       the dark stretches of a race timeline.
+  lib/course.ts        Course character: km-effort, difficulty band, mean
+                       elevation and the altitude slowdown.
+  lib/goal.ts          The model backwards: goal-time solver (bisection on the
+                       forward engine) and a flat pace from a road result.
   lib/persistence.ts   Local save/restore of the last uploaded plan.
   lib/planSheet.ts     Printable race-day plan sheet (stats, profile, aid ETAs,
                        nutrition, full pacing table) for the PDF export.

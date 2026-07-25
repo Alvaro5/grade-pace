@@ -72,4 +72,26 @@ describe("buildShareCardSvg", () => {
       expect(buildShareCardSvg({ ...base, profile })).not.toContain("NaN");
     }
   });
+
+  it("states the course character in the shorthand runners read races in", () => {
+    // 25.4 km + 1234 m → 37.7 km-effort, 48.6 m/km → mountainous.
+    expect(buildShareCardSvg(base)).toContain("38 km-effort · mountainous");
+    // Stays English whatever language the app is in: one brand surface.
+    expect(buildShareCardSvg({ ...base, distanceKm: 68.75, gainM: 1193 })).toContain(
+      "81 km-effort · rolling",
+    );
+  });
+
+  it("shades the dark stretches, clipped to the course", () => {
+    const svg = buildShareCardSvg({
+      ...base,
+      nightSpans: [{ fromKm: 0, toKm: 5 }],
+    });
+    expect(svg).toContain('fill="#6366f1"');
+    // A zero-width or reversed span draws nothing rather than a broken rect.
+    expect(
+      buildShareCardSvg({ ...base, nightSpans: [{ fromKm: 5, toKm: 5 }] }),
+    ).not.toContain('fill="#6366f1"');
+    expect(buildShareCardSvg(base)).not.toContain('fill="#6366f1"');
+  });
 });
