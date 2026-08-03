@@ -35,7 +35,7 @@ const {
 const { buildShareCardSvg } = await import("../src/lib/shareCard.ts");
 
 // Mirror App.tsx's pipeline and defaults exactly (10 m resample, 30 m smooth,
-// 5 m D+ threshold, 6:00/km, VAM 750, gate 18%, terrain ×1.04 — the measured
+// 5 m D+ threshold, 6:00/km, VAM 750, gate 18%, terrain ×1.00 — the measured
 // default — late-race fade 2%/h, uncalibrated range).
 //
 // The fade default is easy to forget here and it moves the headline by eight
@@ -56,7 +56,7 @@ const splits = computeSplits(
   360,
   750,
   0.18,
-  1.04,
+  1.0,
   1000,
   FADE_RATE_PER_HOUR,
 );

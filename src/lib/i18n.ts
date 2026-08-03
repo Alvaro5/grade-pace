@@ -324,7 +324,7 @@ const en = {
   howTitle: "How it works",
   howSubtitle: "· the model behind the plan",
   howModel:
-    "Pace comes from physics, not vibes: the Minetti energy-cost curve (lab-measured) prices every grade, anchored by your easy flat pace. Above the hiking gate the plan switches to power-hiking at your vertical speed, because past that steepness running stops being the efficient option.",
+    "Pace comes from physics, not vibes: the Minetti energy-cost curve (lab-measured) prices every climb, and descents use a correction drawn from millions of real runs, because treadmill data overstates how fast people really descend. Above the hiking gate the plan switches to power-hiking at your vertical speed, because past that steepness running stops being the efficient option.",
   howCalib:
     "The terrain factor is measured, not guessed: upload a recorded run and GradePace inverts its own model against it, stops filtered out. Several runs make the measurement steady.",
   howRange:
@@ -633,7 +633,7 @@ const fr: Messages = {
   howTitle: "Comment ça marche",
   howSubtitle: "· le modèle derrière le plan",
   howModel:
-    "L'allure vient de la physique, pas du doigt mouillé : la courbe de coût énergétique de Minetti (mesurée en laboratoire) donne le prix de chaque pente, ancré par votre allure facile sur plat. Au-delà du seuil de marche, le plan passe en marche rapide à votre vitesse ascensionnelle, car courir n'y est plus l'option efficace.",
+    "L'allure vient de la physique, pas du doigt mouillé : la courbe de coût énergétique de Minetti (mesurée en laboratoire) donne le prix de chaque montée, et les descentes utilisent une correction issue de millions de sorties réelles, car le tapis de laboratoire surestime la vitesse réelle en descente. Au-delà du seuil de marche, le plan passe en marche rapide à votre vitesse ascensionnelle, car courir n'y est plus l'option efficace.",
   howCalib:
     "Le facteur terrain est mesuré, pas deviné : importez une sortie enregistrée et GradePace inverse son propre modèle dessus, arrêts filtrés. Plusieurs sorties stabilisent la mesure.",
   howRange:
@@ -937,7 +937,7 @@ const es: Messages = {
   howTitle: "Cómo funciona",
   howSubtitle: "· el modelo detrás del plan",
   howModel:
-    "El ritmo sale de la física, no de sensaciones: la curva de coste energético de Minetti (medida en laboratorio) pone precio a cada pendiente, anclada por tu ritmo cómodo en llano. Por encima del umbral de marcha, el plan pasa a marcha rápida a tu velocidad vertical, porque a esa pendiente correr deja de ser la opción eficiente.",
+    "El ritmo sale de la física, no de sensaciones: la curva de coste energético de Minetti (medida en laboratorio) pone precio a cada subida, y las bajadas usan una corrección basada en millones de carreras reales, porque la cinta de laboratorio sobreestima lo rápido que se baja de verdad. Por encima del umbral de marcha, el plan pasa a marcha rápida a tu velocidad vertical, porque a esa pendiente correr deja de ser la opción eficiente.",
   howCalib:
     "El factor de terreno se mide, no se adivina: sube una salida grabada y GradePace invierte su propio modelo sobre ella, filtrando las paradas. Varias salidas estabilizan la medición.",
   howRange:
@@ -1245,7 +1245,7 @@ const de: Messages = {
   howTitle: "So funktioniert es",
   howSubtitle: "· das Modell hinter dem Plan",
   howModel:
-    "Das Tempo kommt aus der Physik, nicht aus dem Bauchgefühl: die Minetti-Energiekostenkurve (im Labor gemessen) bepreist jede Steigung, verankert durch dein lockeres Flachtempo. Oberhalb der Geh-Schwelle wechselt der Plan zum Power-Hiken mit deiner Steiggeschwindigkeit, weil Laufen dort nicht mehr die effiziente Option ist.",
+    "Das Tempo kommt aus der Physik, nicht aus dem Bauchgefühl: die Minetti-Energiekostenkurve (im Labor gemessen) bepreist jeden Anstieg, und Abstiege nutzen eine Korrektur aus Millionen echter Läufe, weil Laufbanddaten überschätzen, wie schnell man wirklich bergab läuft. Oberhalb der Geh-Schwelle wechselt der Plan zum Power-Hiken mit deiner Steiggeschwindigkeit, weil Laufen dort nicht mehr die effiziente Option ist.",
   howCalib:
     "Der Gelände-Faktor wird gemessen, nicht geraten: lade einen aufgezeichneten Lauf hoch und GradePace invertiert sein eigenes Modell darauf, Pausen herausgefiltert. Mehrere Läufe stabilisieren die Messung.",
   howRange:
@@ -1550,7 +1550,7 @@ const it: Messages = {
   howTitle: "Come funziona",
   howSubtitle: "· il modello dietro il piano",
   howModel:
-    "Il ritmo viene dalla fisica, non dalle sensazioni: la curva del costo energetico di Minetti (misurata in laboratorio) dà un prezzo a ogni pendenza, ancorata al tuo ritmo facile in piano. Oltre la soglia di camminata il piano passa alla camminata veloce alla tua velocità verticale, perché a quella pendenza correre smette di essere l'opzione efficiente.",
+    "Il ritmo viene dalla fisica, non dalle sensazioni: la curva del costo energetico di Minetti (misurata in laboratorio) dà un prezzo a ogni salita, e le discese usano una correzione ricavata da milioni di corse reali, perché il tapis roulant sovrastima quanto si scende davvero veloci. Oltre la soglia di camminata il piano passa alla camminata veloce alla tua velocità verticale, perché a quella pendenza correre smette di essere l'opzione efficiente.",
   howCalib:
     "Il fattore terreno si misura, non si indovina: carica un'uscita registrata e GradePace inverte il proprio modello su di essa, soste filtrate. Più uscite stabilizzano la misura.",
   howRange:

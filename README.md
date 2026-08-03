@@ -43,7 +43,14 @@ wall. GradePace is built around three ideas the mainstream tools skip:
   not less.
 
 The [Minetti (2002)](https://doi.org/10.1152/japplphysiol.01177.2001) energy-cost
-model is the foundation; the calibration layer is the product.
+model is the foundation — with one correction: on descents, the lab treadmill
+curve says you run a −20% grade at twice your flat speed, which nobody does
+outdoors. GradePace prices descents with a curve shaped like
+[Strava's GAP research](https://medium.com/strava-engineering/an-improved-gap-model-8b07ae8886c3)
+(HR-derived from ~6M real runs: the benefit peaks near −9% and is gone by
+−18%), corroborated by treadmill studies
+([Lemire 2021](https://pmc.ncbi.nlm.nih.gov/articles/PMC8281813/)). Climbs stay
+pure Minetti. The calibration layer is the product.
 
 ## See it
 
@@ -111,9 +118,12 @@ Italian.
 4. **Smooth** — centered moving average over a fixed 30 m *physical* window.
 5. **Gradient** — Δelevation / Δdistance per segment; D+ via a 5 m hysteresis
    deadband (density-stable, noise-robust).
-6. **Cost → pace** — the Minetti energy-cost polynomial (clamped to its validated
-   ±45% range) scales your flat pace; above the transition grade, segments
-   hard-switch to power-hiking at fixed VAM.
+6. **Cost → pace** — climbs use the Minetti energy-cost polynomial (clamped to
+   its validated ±45% range); descents use a Strava-GAP-shaped correction
+   (minimum cost ≈0.86 near −9.6%, back above flat cost by −20%), since the
+   lab curve overstates real downhill speed. The ratio scales your flat pace;
+   above the transition grade, segments hard-switch to power-hiking at fixed
+   VAM.
 7. **Plan** — aggregate into km or mile splits, project the finish, wrap it in the
    uncertainty range.
 

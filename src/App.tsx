@@ -127,11 +127,15 @@ const RESAMPLE_INTERVAL_M = 10; // even spacing that kills Δdist gradient spike
 const SMOOTH_WINDOW_M = 30; // physical low-pass; keep ≥ ~3× the resample interval
 const D_PLUS_THRESHOLD_M = 5; // hysteresis deadband for D+ (noise floor; 0 = naive sum)
 
-// Uncalibrated default terrain factor. ×1.04 is the MEDIAN measured across
-// the project's four calibrated real runs (owner decision, 2026-07: pure
-// Minetti at ×1.00 flatters everyone; the measured median is the honest
-// cold-start default). Calibrating replaces it with a personal value.
-const DEFAULT_TERRAIN_FACTOR = 1.04;
+// Uncalibrated default terrain factor. The rule (owner decision, 2026-07) is
+// that the default is the MEDIAN measured across the project's four
+// calibrated real runs, not a blind guess. With pure-Minetti downhills that
+// median was ×1.04; after the downhill correction landed in costRatio
+// (2026-08) the re-measured factors are 0.967/0.939/1.048/1.030, median
+// ≈×1.00 — the old +4% was mostly the lab curve flattering descents, and
+// that error now lives inside the model where it belongs. Calibrating still
+// replaces this with a personal value.
+const DEFAULT_TERRAIN_FACTOR = 1.0;
 
 // The bundled demo courses. Imperial is the auto-loaded default (the owner's
 // race); 25 Bosses is the steep showcase — 42% of its distance is >12% grade,

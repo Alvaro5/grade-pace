@@ -943,6 +943,35 @@
     re-running the spec under `TZ=UTC`.
   - 219 unit tests (was 158), 7 e2e (was 5). All new copy in five languages.
 
+- **Downhill cost curve corrected (research roadmap P1) — HEADLINE MOVED:
+  Imperial 7:43:26 → 7:48:57, 25 Bosses 2:11:13 → 2:18:59.** Minetti's lab
+  curve says a −20% descent is run at 2.0× flat speed (ratio 0.50); nobody
+  does that outdoors. Two independent evidence lines agree: Strava's
+  HR-derived GAP model (~6M runs / 240k athletes: downhill benefit peaks
+  ≈0.86× at −9%, gone by −18%) and Lemire 2021/2022 (economy transfer breaks
+  beyond ±10%; cost minimum near −14…−19%). New exported `costRatio(g)` in
+  the engine: pure Minetti for g ≥ 0 (anchors + tests untouched), the
+  Strava-shaped quadratic `1 + 2.896g + 15.14g²` on [−20%, 0] (min 0.861 at
+  −9.6%, 0.969 at −18%), and below −20% Minetti's own curvature offset to
+  join continuously (cost keeps rising as descents steepen; still clamped at
+  −45%). 7 new tests: continuity at both joins, the published curve values,
+  monotone cost past the optimum, clamp, and a computeSplits descent priced
+  by the new curve.
+  - **Calibration re-measured on the four real runs** (calibrate-scan now
+    imports the engine's costRatio instead of mirroring Minetti): factors
+    moved 0.993/1.013/1.062/1.080 → **0.967/0.939/1.048/1.030, median
+    ≈×1.00** (was ×1.04). Reading: the old +4% default was mostly the lab
+    curve flattering descents; that error now lives inside the model.
+  - **Default terrain factor ×1.04 → ×1.00** by the owner's own standing
+    rule (default = measured median). This gives back most of the raw curve
+    slowdown on the headline: the two changes together are +5:31 on
+    Imperial, +7:46 on the steeper 25 Bosses.
+  - Synced in the same change: README (Why + How-it-works step 6), the
+    methodology card copy in all five languages, gen-og defaults + og.png /
+    apple-touch-icon regenerated, and a new `scripts/headline.mjs` harness
+    (prints both bundled-course finishes at app defaults, for before/after
+    diffs of any future engine change). 226 unit tests, 7 e2e.
+
 ## Next
 - **Owner-gated** (explicitly deferred, do not start without a decision):
   mobile real-device pass; custom domain.

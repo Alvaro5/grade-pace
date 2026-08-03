@@ -4,6 +4,7 @@
 import { describe, it, expect } from "vitest";
 import {
   minettiCost,
+  costRatio,
   computeSplits,
   parseGpx,
   parseGpxWaypoints,
@@ -52,6 +53,46 @@ describe("minettiCost", () => {
   });
 });
 
+describe("costRatio (downhill-corrected)", () => {
+  it("is pure Minetti on flats and climbs", () => {
+    for (const g of [0, 0.05, 0.1, 0.25, 0.45]) {
+      expect(costRatio(g)).toBeCloseTo(minettiCost(g) / minettiCost(0), 10);
+    }
+  });
+
+  it("matches Strava's published downhill curve in [−20%, 0]", () => {
+    // Minimum ≈0.86 near −9.6%, back to ≈0.97 by −18% — the shape Strava's
+    // 6M-run GAP dataset found, vs Minetti's 0.60 at −10% / 0.50 at −20%.
+    expect(costRatio(-0.096)).toBeCloseTo(0.861, 2);
+    expect(costRatio(-0.18)).toBeCloseTo(0.969, 2);
+    expect(costRatio(-0.1)).toBeCloseTo(0.862, 2);
+  });
+
+  it("no longer promises 2× flat speed on a −20% descent", () => {
+    // Old Minetti ratio here was 0.500; the corrected curve says a −20%
+    // descent costs about flat pace, slightly more.
+    expect(costRatio(-0.2)).toBeGreaterThan(1);
+    expect(costRatio(-0.2)).toBeLessThan(1.1);
+  });
+
+  it("is continuous at both branch joins (0 and −20%)", () => {
+    expect(costRatio(0)).toBeCloseTo(1, 10);
+    expect(costRatio(-1e-9)).toBeCloseTo(1, 5);
+    expect(costRatio(-0.2 + 1e-9)).toBeCloseTo(costRatio(-0.2 - 1e-9), 5);
+  });
+
+  it("steeper descent is never cheaper beyond the −9.6% optimum", () => {
+    const grades = [-0.096, -0.12, -0.15, -0.2, -0.25, -0.3, -0.38, -0.45];
+    for (let i = 1; i < grades.length; i++) {
+      expect(costRatio(grades[i])).toBeGreaterThan(costRatio(grades[i - 1]));
+    }
+  });
+
+  it("clamps below −45% like the rest of the engine", () => {
+    expect(costRatio(-54)).toBeCloseTo(costRatio(-0.45), 10);
+  });
+});
+
 describe("computeSplits", () => {
   const FLAT = 360; // 6:00/km
   const VAM = 750; // m/h
@@ -85,6 +126,14 @@ describe("computeSplits", () => {
     expect(splits[0].paceSecPerKm).toBeGreaterThan(
       FLAT * (minettiCost(0.25) / minettiCost(0)),
     );
+  });
+
+  it("prices a descent with the corrected curve, not raw Minetti", () => {
+    const splits = computeSplits([0, 1000], [-0.1], FLAT, VAM, GATE, NONE);
+    expect(splits[0].paceSecPerKm).toBeCloseTo(FLAT * costRatio(-0.1), 5);
+    // The lab curve would have promised 0.60 × flat here — a pace nobody
+    // holds on a real 10% descent.
+    expect(splits[0].paceSecPerKm).toBeGreaterThan(FLAT * 0.8);
   });
 
   it("scales all moving time by the terrain factor (and nothing else)", () => {

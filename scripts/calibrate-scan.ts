@@ -26,7 +26,7 @@ const {
   resampleEven,
   smoothElevationByDistance,
   gradients,
-  minettiCost,
+  costRatio,
   actualSegmentTimes,
   movingTimeSec,
   calibrateTerrainFactor,
@@ -37,16 +37,16 @@ const VAM = Number(process.env.VAM ?? 750); // power-hike vertical rate, m/h
 const GATE = Number(process.env.GATE ?? 0.18); // hike above this grade
 
 // Reporting-only band: |grade| ≤ 1% is counted as "flat" when splitting the run
-// buckets. The engine has no such band (it Minetti-costs every grade); this only
+// buckets. The engine has no such band (it costs every grade); this only
 // decides which column a segment's time is shown under, not the time itself.
 const FLAT_BAND = 0.01;
 
 // Re-derive the engine's per-segment predicted time (at terrainFactor 1.0) so we
 // can attribute it to a bucket. This MIRRORS segmentTimeSec in pacing.ts exactly
-// — that fn is private, so we replicate its two cases rather than touch the
-// engine. The four buckets sum to the same predict total shown in the summary.
+// — that fn is private, so we replicate its two cases (on the engine's own
+// costRatio). The four buckets sum to the same predict total shown in the summary.
 function bucketPredict(dists: number[], grades: number[]) {
-  const ratio = (g: number) => minettiCost(g) / minettiCost(0);
+  const ratio = costRatio;
   const vamMs = VAM / 3600; // vertical m/s
   let uphillHike = 0;
   let uphillRun = 0;

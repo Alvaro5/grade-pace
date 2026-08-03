@@ -366,7 +366,37 @@ export function minettiCost(i: number): number {
   );
 }
 
-const ratio = (i: number) => minettiCost(i) / minettiCost(0);
+// Cost ratio that pace scales with: cost(grade) / cost(flat).
+//
+// Uphill (g ≥ 0) is pure Minetti — the lab anchors are verified and stay
+// locked by tests. Downhill is NOT: Minetti's treadmill optimum says a runner
+// at −20% moves at 2.0× flat speed (2:45/km off a 5:30 flat pace), which no
+// one does outdoors. Two independent lines of evidence agree the lab curve
+// overstates real descent speed:
+// - Strava's GAP model (HR-derived from ~6M runs / 240k athletes): downhill
+//   benefit peaks around −9% at ~0.86× cost and is gone by ~−18%.
+// - Lemire 2021/2022: graded running economy stops correlating with level
+//   economy beyond ±10%; measured cost minimum sits near −14…−19%, and real
+//   descents past that get SLOWER (braking, caution), not faster.
+//
+// So for g in [−0.20, 0] we use the Strava-shaped relative-cost quadratic
+// 1 + 2.896g + 15.14g² (reproduces Strava's published curve: min ≈0.86 at
+// −9.6%, back to ≈0.97 by −18%). Below −20% (outside Strava's data) we keep
+// Minetti's CURVATURE — cost rising again as descents steepen — offset to
+// join the quadratic continuously at −20%, and still clamped at −45%.
+// Continuous at 0 (both branches equal 1) and at −20% by construction;
+// steeper descent is never cheaper beyond the −9.6% optimum.
+export function costRatio(g: number): number {
+  const x = Math.max(-0.45, Math.min(0.45, g)); // same validated clamp
+  if (x >= 0) return minettiCost(x) / minettiCost(0);
+  if (x >= -0.2) return 1 + 2.896 * x + 15.14 * x * x;
+  return (
+    1 +
+    2.896 * -0.2 +
+    15.14 * 0.04 +
+    (minettiCost(x) - minettiCost(-0.2)) / minettiCost(0)
+  );
+}
 
 // Time for one segment. Below the transition grade you run. Above it,
 // iso-effort running is a fantasy (you can't hold that power up a wall),
@@ -379,7 +409,7 @@ function segmentTimeSec(
   transitionGrade: number,
 ): { sec: number; hiked: boolean } {
   if (grade < transitionGrade) {
-    const runSec = (meters / 1000) * flatPaceSecPerKm * ratio(grade);
+    const runSec = (meters / 1000) * flatPaceSecPerKm * costRatio(grade);
     return { sec: runSec, hiked: false };
   }
   // VAM is a vertical rate, so hike time = vertical gain / VAM; horizontal cancels.
