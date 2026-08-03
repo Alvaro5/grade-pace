@@ -134,3 +134,44 @@ test("3D flyover renders a rotating course ribbon", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(overlay).toHaveCount(0);
 });
+
+test("DEM correction re-grounds elevation and can be reverted", async ({
+  page,
+}) => {
+  // A flat 200 m terrarium tile: elevation = R×256 + G + B/256 − 32768, so
+  // (128, 200, 0) encodes exactly 200 m everywhere. Correcting against it
+  // must flatten the course (D+ → 0), which exercises the full path — tile
+  // fetch, createImageBitmap decode, bilinear sample, rebuild — with an
+  // outcome no partial failure could fake.
+  const sharp = (await import("sharp")).default;
+  const flatTile = await sharp({
+    create: {
+      width: 256,
+      height: 256,
+      channels: 3,
+      background: { r: 128, g: 200, b: 0 },
+    },
+  })
+    .png()
+    .toBuffer();
+  await page.route(/elevation-tiles-prod/, (route) =>
+    route.fulfill({ body: flatTile, contentType: "image/png" }),
+  );
+
+  await page.goto("/");
+  await expect(page.getByText("Projected finish")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Check against the terrain model" })
+    .click();
+  await expect(
+    page.getByText(/re-grounded on the terrain model/),
+  ).toBeVisible();
+  // en-US locale → imperial: the file's D+ in feet collapses to zero.
+  await expect(page.getByText(/D\+ [\d,]+ ft → 0 ft/)).toBeVisible();
+  // A 100% drop must trip the honesty caution.
+  await expect(page.getByText(/Large difference/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Back to file elevation" }).click();
+  await expect(page.getByText("from the GPX file.")).toBeVisible();
+  await expect(page.getByText(/re-grounded/)).toHaveCount(0);
+});

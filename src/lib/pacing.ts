@@ -20,7 +20,12 @@ export class GpxError extends Error {
   }
 }
 
-export function parseGpx(xml: string): TrackPoint[] {
+// `allowNoElevation` skips the all-points-missing-<ele> rejection (they parse
+// as ele 0 via the forward-fill): the DEM path re-grounds elevation from
+// terrain tiles anyway, turning what used to be a dead-end error into a
+// usable course. Default stays strict — grade-adjusting a silently flat
+// course is the one thing this app must never do.
+export function parseGpx(xml: string, allowNoElevation = false): TrackPoint[] {
   const doc = new DOMParser().parseFromString(xml, "application/xml");
   if (doc.querySelector("parsererror")) {
     throw new GpxError("invalid", "Not a valid GPX/XML file");
@@ -50,7 +55,7 @@ export function parseGpx(xml: string): TrackPoint[] {
   // No elevation anywhere → refuse rather than pace a silently flat course.
   // Route exports often strip <ele>; grade-adjusting is the whole product, so
   // an honest error ("re-export with elevation") beats a wrong flat plan.
-  if (points.every((p) => Number.isNaN(p.ele))) {
+  if (!allowNoElevation && points.every((p) => Number.isNaN(p.ele))) {
     throw new GpxError("no-elevation", "GPX has no elevation data");
   }
 

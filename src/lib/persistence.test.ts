@@ -83,4 +83,22 @@ describe("persistence", () => {
     clearPlan();
     expect(loadPlan()).toBeNull();
   });
+
+  it("round-trips a DEM elevation correction", () => {
+    const plan = { ...PLAN, demEles: [101.25, 102.5, 99.75], demFileGainM: 835 };
+    savePlan(plan);
+    expect(loadPlan()).toEqual(plan);
+  });
+
+  it("drops a malformed DEM override without losing the plan", () => {
+    localStorage.setItem(
+      "gp-plan-v1",
+      JSON.stringify({ ...PLAN, demEles: [1, "two", 3], demFileGainM: 835 }),
+    );
+    const loaded = loadPlan();
+    expect(loaded).not.toBeNull();
+    expect(loaded!.demEles).toBeUndefined();
+    expect(loaded!.demFileGainM).toBeUndefined();
+    expect(loaded!.gpxText).toBe(PLAN.gpxText); // the plan itself survives
+  });
 });

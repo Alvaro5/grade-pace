@@ -34,6 +34,7 @@ import {
   type TrackPoint,
 } from "./lib/pacing";
 import { fmtClock, fmtClockShort, fmtPace } from "./lib/format";
+import { DemError, demElevations, makeBrowserTileFetcher } from "./lib/dem";
 import { GRADE_LEGEND } from "./lib/gradeColor";
 import { isBasemapId, type BasemapId } from "./lib/basemaps";
 import {
@@ -193,8 +194,18 @@ type Track = {
 //  2. smooth elevation over a fixed PHYSICAL window → grid-independent.
 //  3. D+ via hysteresis deadband → density-stable, noise-robust.
 // Throws GpxError on bad input; callers map that to a friendly message.
-function buildTrack(text: string): Track {
-  const points = parseGpx(text);
+// `eleOverride` replaces the raw points' elevation (one value per point —
+// the DEM correction path); its presence also allows a no-<ele> file to
+// parse, since the override supplies what the file lacks.
+function buildTrack(text: string, eleOverride?: number[]): Track {
+  const parsed = parseGpx(text, eleOverride !== undefined);
+  if (eleOverride && eleOverride.length !== parsed.length) {
+    // A stale override (corrupt save) must not silently flatten a course.
+    throw new GpxError("no-elevation", "elevation override length mismatch");
+  }
+  const points = eleOverride
+    ? parsed.map((p, i) => ({ ...p, ele: eleOverride[i] }))
+    : parsed;
   const resampled = resampleEven(
     points,
     cumulativeDistances(points),
@@ -585,6 +596,25 @@ function GpxUpload({
   const [savedActive, setSavedActive] = useState(false);
   const savedActiveRef = useRef(false);
   const gpxTextRef = useRef<string | null>(null);
+  // Elevation source. null = the file's own elevation; an array = DEM
+  // re-grounded from terrain tiles (one ele per raw point). Kept as data,
+  // not a boolean, so a corrected plan persists and restores offline.
+  const [demEles, setDemEles] = useState<number[] | null>(null);
+  const [demStatus, setDemStatus] = useState<"idle" | "loading" | "error">(
+    "idle",
+  );
+  // File D+ before correction, for the on-screen delta. null when the file
+  // had no elevation at all (the DEM rescue path) — nothing to compare or
+  // revert to.
+  const [demFileGainM, setDemFileGainM] = useState<number | null>(null);
+  // A just-uploaded file that failed with no-elevation, held for the
+  // "fetch it from the terrain model" offer under the error message.
+  const [noEleText, setNoEleText] = useState<string | null>(null);
+  const demAbort = useRef<AbortController | null>(null);
+  // The ACTIVE course text, whatever its source — examples included, since
+  // DEM correction applies to any course (gpxTextRef stays upload-only; it
+  // drives persistence).
+  const courseTextRef = useRef<string | null>(null);
   const [units, setUnits] = useState<Units>(
     () => hashPlan.units ?? savedPlan?.units ?? initialUnits(),
   );
@@ -1058,12 +1088,24 @@ function GpxUpload({
     genericMsg: string,
     source: "upload" | "example" | "auto" | "saved",
     exampleKey: ExampleKey | null,
+    // Saved-plan restore passes its stored DEM correction so the corrected
+    // course rebuilds without a network fetch (offline restore must work).
+    dem?: { eles: number[]; fileGainM: number | null },
   ) {
     setError(null);
+    // A new course invalidates any elevation correction in flight or applied.
+    demAbort.current?.abort();
+    setDemStatus("idle");
+    setNoEleText(null);
+    let lastText: string | null = null;
     textPromise
       .then((text) => {
-        const built = buildTrack(text);
+        lastText = text;
+        const built = buildTrack(text, dem?.eles);
         setTrack(built);
+        courseTextRef.current = text;
+        setDemEles(dem?.eles ?? null);
+        setDemFileGainM(dem?.fileGainM ?? null);
         setExampleShown(exampleKey);
         // Persistence bookkeeping: uploads (and the restored plan itself)
         // keep auto-saving; loading an example makes the session ephemeral
@@ -1126,6 +1168,16 @@ function GpxUpload({
             err instanceof GpxError ? gpxErrorMsg(t, err.code) : genericMsg,
           );
         }
+        // A no-elevation upload is no longer a dead end: hold the text and
+        // offer to fetch elevation from the terrain model under the error.
+        if (
+          source === "upload" &&
+          err instanceof GpxError &&
+          err.code === "no-elevation" &&
+          lastText
+        ) {
+          setNoEleText(lastText);
+        }
         // The error code tells us WHICH failure users actually hit in the wild
         // (e.g. how many bring route-only GPX files) — that data decides whether
         // rtept support is worth building.
@@ -1135,6 +1187,93 @@ function GpxUpload({
         });
         console.error(err);
       });
+  }
+
+  // Re-ground the course's elevation on the DEM terrain tiles. Two callers:
+  // the elevation row's toggle (rescueText undefined — course already loaded)
+  // and the no-elevation offer (rescueText = the file that failed to parse;
+  // on success this finishes the upload bookkeeping loadGpx never got to).
+  // Never auto-applied: on short sharp hills (Fontainebleau's bosses) the
+  // 10–25 m DEM grid erases real climbing — measured 808 m → 346 m on the
+  // 25 Bosses course — so the user sees the delta and decides, with a
+  // caution line when the change is drastic.
+  async function applyDem(rescueText?: string) {
+    const text = rescueText ?? courseTextRef.current;
+    if (!text) return;
+    demAbort.current?.abort();
+    const ctrl = new AbortController();
+    demAbort.current = ctrl;
+    setDemStatus("loading");
+    try {
+      const raw = parseGpx(text, true);
+      const { eles, tiles } = await demElevations(
+        raw,
+        makeBrowserTileFetcher(ctrl.signal),
+      );
+      if (ctrl.signal.aborted) return; // a newer course won the race
+      // Rounded before use so what runs now and what restores from the saved
+      // plan are the same numbers (terrarium precision is 1/256 m anyway).
+      const rounded = eles.map((e) => Math.round(e * 100) / 100);
+      const built = buildTrack(text, rounded);
+      // The delta compares against the FILE's elevation: only take it when
+      // switching from file → DEM; a re-apply keeps the original baseline.
+      setDemFileGainM(
+        rescueText ? null : demEles === null ? (track?.gainM ?? null) : demFileGainM,
+      );
+      setDemEles(rounded);
+      setTrack(built);
+      setDemStatus("idle");
+      if (rescueText) {
+        // The upload that failed now succeeds — same bookkeeping as the
+        // loadGpx success path (kept in sync with it).
+        setError(null);
+        setNoEleText(null);
+        setExampleShown(null);
+        courseTextRef.current = text;
+        savedActiveRef.current = true;
+        gpxTextRef.current = text;
+        setSavedActive(true);
+        poiAbort.current?.abort();
+        setPoiOn(false);
+        setPoiStatus("idle");
+        setPoiItems([]);
+        setComparePoints(null);
+        setCompareError(null);
+        if (built.fileAidKms.length) {
+          setAidText(
+            built.fileAidKms
+              .map((k) =>
+                units === "imperial" ? +(k / KM_PER_MI).toFixed(1) : k,
+              )
+              .join(", "),
+          );
+          trackEvent("aid-autofill", { count: built.fileAidKms.length });
+        } else {
+          setAidText("");
+        }
+      }
+      trackEvent("dem-apply", { tiles, rescue: rescueText ? 1 : 0 });
+    } catch (err) {
+      if (ctrl.signal.aborted) return;
+      setDemStatus("error");
+      trackEvent("dem-error", {
+        code: err instanceof DemError ? err.code : "other",
+      });
+      console.error(err);
+    }
+  }
+
+  // Back to the file's own elevation. Unavailable for rescued no-elevation
+  // files (demFileGainM null): there is nothing to go back to.
+  function revertDem() {
+    const text = courseTextRef.current;
+    if (!text || demFileGainM === null) return;
+    demAbort.current?.abort();
+    setTrack(buildTrack(text));
+    setDemEles(null);
+    setDemFileGainM(null);
+    setDemStatus("idle");
+    trackEvent("dem-revert");
   }
 
   // Shared by the file input and drag-and-drop — one path for user uploads.
@@ -1186,7 +1325,18 @@ function GpxUpload({
     autoLoaded.current = true;
     if (savedPlan) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- mount-only initial data load
-      loadGpx(Promise.resolve(savedPlan.gpxText), t.errGeneric, "saved", null);
+      loadGpx(
+        Promise.resolve(savedPlan.gpxText),
+        t.errGeneric,
+        "saved",
+        null,
+        savedPlan.demEles
+          ? {
+              eles: savedPlan.demEles,
+              fileGainM: savedPlan.demFileGainM ?? null,
+            }
+          : undefined,
+      );
     } else {
       loadExample("imperial", "auto");
     }
@@ -1220,6 +1370,7 @@ function GpxUpload({
         caffeineMgPerH: nutriRates.caffeineMgPerH ?? 0,
         fadePctPerH,
         raceDate: raceDateText,
+        ...(demEles ? { demEles, demFileGainM } : {}),
       });
     }, 500);
     return () => clearTimeout(timer);
@@ -1240,6 +1391,8 @@ function GpxUpload({
     nutriRates,
     fadePctPerH,
     raceDateText,
+    demEles,
+    demFileGainM,
   ]);
 
   // Race-day countdown: local date, not UTC (a plan is made in the runner's
@@ -2351,6 +2504,21 @@ function GpxUpload({
       {error && (
         <div role="alert" className={`mt-4 ${alertClass}`}>
           {error}
+          {/* A no-elevation file is rescuable: the DEM can supply what the
+              export left out. Offer beats dead end. */}
+          {noEleText && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <span>{t.demOffer}</span>
+              <button
+                onClick={() => applyDem(noEleText)}
+                disabled={demStatus === "loading"}
+                className={`${btnSecondaryClass} disabled:cursor-wait disabled:opacity-60`}
+              >
+                {demStatus === "loading" ? t.demLoading : t.demOfferButton}
+              </button>
+              {demStatus === "error" && <span>{t.demError}</span>}
+            </div>
+          )}
         </div>
       )}
 
@@ -3244,6 +3412,67 @@ function GpxUpload({
               )}
             </p>
           )}
+          {/* Elevation source. DEM correction is offered, never auto-applied:
+              on smooth terrain the 10–25 m grid beats noisy GPS elevation,
+              but short sharp hills (the 25 Bosses) are invisible to it — so
+              the user sees the delta, gets a caution when it's drastic, and
+              can always go back. */}
+          <p className="text-xs text-zinc-500">
+            <span className="font-semibold uppercase tracking-wider text-zinc-400 light:text-zinc-500">
+              {t.demTitle}
+            </span>{" "}
+            {demStatus === "loading" ? (
+              <span>{t.demLoading}</span>
+            ) : demEles ? (
+              <>
+                <span>
+                  {t.demOnLine}
+                  {demFileGainM !== null && (
+                    <span className="tabular-nums">
+                      {" "}
+                      {t.demDelta(gainStr(demFileGainM), gainStr(track.gainM))}
+                    </span>
+                  )}
+                </span>
+                {demFileGainM !== null &&
+                  demFileGainM > 0 &&
+                  Math.abs(track.gainM - demFileGainM) / demFileGainM >
+                    0.25 && (
+                    <span className="text-amber-300 light:text-amber-700">
+                      {" "}
+                      {t.demCaution}
+                    </span>
+                  )}
+                {demFileGainM !== null && (
+                  <>
+                    {" "}
+                    <button
+                      onClick={revertDem}
+                      className={`rounded underline decoration-zinc-600 underline-offset-2 transition-colors hover:text-zinc-200 light:decoration-zinc-400 light:hover:text-zinc-800 ${focusRing}`}
+                    >
+                      {t.demRevert}
+                    </button>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                <span>{t.demFromFile}</span>{" "}
+                <button
+                  onClick={() => applyDem()}
+                  className={`rounded underline decoration-zinc-600 underline-offset-2 transition-colors hover:text-zinc-200 light:decoration-zinc-400 light:hover:text-zinc-800 ${focusRing}`}
+                >
+                  {t.demUse}
+                </button>
+                {demStatus === "error" && (
+                  <span className="text-rose-400 light:text-rose-600">
+                    {" "}
+                    {t.demError}
+                  </span>
+                )}
+              </>
+            )}
+          </p>
           {/* Race-day weather: forecast line inside the horizon, countdown
               outside it. Heat widens only the slow end of the range above. */}
           {raceDaysOut !== null && raceDaysOut >= 0 && (

@@ -240,6 +240,34 @@ describe("timestamp capture (self-calibration input)", () => {
   });
 });
 
+describe("parseGpx allowNoElevation (DEM rescue path)", () => {
+  const noEleXml =
+    `<gpx><trk><trkseg>` +
+    `<trkpt lat="48.4" lon="2.6"/>` +
+    `<trkpt lat="48.401" lon="2.6"/>` +
+    `</trkseg></trk></gpx>`;
+
+  it("still rejects an all-missing-elevation file by default", () => {
+    expect(() => parseGpx(noEleXml)).toThrowError(
+      expect.objectContaining({ code: "no-elevation" }),
+    );
+  });
+
+  it("parses it leniently when an override will supply elevation", () => {
+    const points = parseGpx(noEleXml, true);
+    expect(points).toHaveLength(2);
+    // Forward-fill turns the missing <ele> into 0 — a placeholder the DEM
+    // override replaces, never a value the plan runs on.
+    expect(points.every((p) => p.ele === 0)).toBe(true);
+  });
+
+  it("keeps every other guard intact in lenient mode", () => {
+    expect(() => parseGpx("<gpx></gpx>", true)).toThrowError(
+      expect.objectContaining({ code: "no-track" }),
+    );
+  });
+});
+
 describe("waypoints (aid-station auto-fill)", () => {
   it("parses <wpt> elements with and without names, skipping bad coords", () => {
     const xml =

@@ -972,6 +972,35 @@
     (prints both bundled-course finishes at app defaults, for before/after
     diffs of any future engine change). 226 unit tests, 7 e2e.
 
+- **DEM elevation correction (research roadmap P3).** New `src/lib/dem.ts`
+  (+12 tests): terrarium terrain tiles from the keyless, CORS-open AWS Open
+  Data bucket (3DEP ~10 m US, EU-DEM 25 m Europe, SRTM elsewhere), decoded
+  R×256+G+B/256−32768, bilinear-sampled at z14 with an injectable
+  TileFetcher (browser: fetch → createImageBitmap → canvas; node harness:
+  sharp). `parseGpx` gained an `allowNoElevation` flag and App's
+  `buildTrack` an elevation override, so:
+  1. *Elevation row* under the stats: "check against the terrain model" →
+     applied with a **D+ file → DEM delta** and one-click revert.
+  2. *No-elevation files are rescuable*: the old dead-end error now offers
+     "fetch elevation" (route exports without `<ele>` become usable plans).
+  3. *Persistence stores the corrected elevations as data* (not a re-fetch
+     flag) so a corrected plan restores offline: the race-morning case; a
+     malformed override is dropped without losing the plan.
+  - **Verified against reality, and the negative result matters:** Imperial
+    D+ 1193 → **1141 m** (official billing ~1130: the DEM is *better* than
+    the file there), but 25 Bosses 808 → **346 m**: Fontainebleau's 10–25 m
+    sandstone bosses are invisible to a 25 m grid. Hence the product shape:
+    NEVER auto-applied, delta always shown, and an amber caution when D+
+    moves >25% ("trust a barometric recording over the model"). The
+    correction is a tool, not a truth.
+  - Privacy: tile fetches expose ~2–5 km map squares, same granularity the
+    basemap already shows; the hint says so. `dem-apply` (tile count +
+    rescue flag) / `dem-error` / `dem-revert` analytics. e2e #8 drives the
+    whole path in real Chromium against a mocked flat tile (D+ must
+    collapse to 0 ft, caution must appear, revert must restore).
+    `scripts/dem-check.mjs` = live-tile harness. Copy in five languages.
+    243 unit tests, 8 e2e.
+
 ## Next
 - **Owner-gated** (explicitly deferred, do not start without a decision):
   mobile real-device pass; custom domain.

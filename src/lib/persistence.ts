@@ -28,6 +28,12 @@ export type SavedPlan = {
   caffeineMgPerH?: number; // added later; old saves simply lack it
   fadePctPerH?: number; // added later; old saves simply lack it
   raceDate?: string; // "YYYY-MM-DD"; added later; old saves simply lack it
+  // DEM-corrected elevations (terrain-tile re-grounding), one per raw track
+  // point. Stored as DATA, not a re-fetch flag, so a corrected plan restores
+  // offline (the race-morning case) and a no-elevation file rescued via DEM
+  // can restore at all.
+  demEles?: number[];
+  demFileGainM?: number | null; // file D+ before correction; null = file had no elevation
 };
 
 const KEY = "gp-plan-v1";
@@ -60,6 +66,16 @@ export function loadPlan(): SavedPlan | null {
       (p.units !== "metric" && p.units !== "imperial")
     )
       return null;
+    // A malformed elevation override is dropped, not fatal: the plan still
+    // restores on the file's own elevation.
+    if (
+      p.demEles !== undefined &&
+      (!Array.isArray(p.demEles) ||
+        p.demEles.some((e) => typeof e !== "number" || !Number.isFinite(e)))
+    ) {
+      delete p.demEles;
+      delete p.demFileGainM;
+    }
     return p as SavedPlan;
   } catch {
     return null;

@@ -101,6 +101,14 @@ cutoff and the warning says what pace would have made it. And if you don't know
 your flat pace at all, enter a road race you have run: Riegel's endurance curve
 projects it to your race distance.
 
+Elevation itself is checkable: one click re-grounds the course on a 10–25 m
+terrain model (free AWS terrain tiles, fetched as ~2 km map squares, never
+your track), shows the D+ change, and lets you revert. Files with no
+elevation at all, which used to be a dead end, get offered the same fix. A
+caution appears when the model disagrees a lot with the file, because short
+sharp hills can be invisible to a 25 m grid: trust a barometric recording
+over the model on courses like the 25 Bosses.
+
 You can share a plan as an image, a link that carries your settings, a
 printable race-day PDF (which includes a **cut-out pace band** of round
 distances and aid stations, times and clock, ready to tape to a bottle), or a
@@ -145,6 +153,8 @@ Useful scripts (run with `npx tsx` — the engine uses extensionless TS imports)
 ```sh
 npx tsx scripts/gen-og.mjs                              # regenerate og.png from the live share card
 npx tsx scripts/render-card-preview.mjs a.gpx out.png   # preview the share card for any course
+npx tsx scripts/headline.mjs                            # projected finishes at app defaults (before/after diffs)
+npx tsx scripts/dem-check.mjs [a.gpx ...]               # file vs terrain-model elevation on real tiles
 node scripts/calibrate-scan.ts efforts/*.gpx            # fit terrain factors across recorded runs
 node scripts/prior-scan.ts efforts/*.gpx                # course-signal vs factor analysis (negative result)
 ```
@@ -160,6 +170,8 @@ src/
   lib/shareCard.ts     Shareable plan image as a self-contained SVG.
   lib/rasterize.ts     SVG → PNG in the browser.
   lib/gradeColor.ts    Shared grade→color scale (chart + map + share card).
+  lib/dem.ts           Terrain-model elevation: terrarium tile math, decode,
+                       bilinear sampling (keyless AWS terrain tiles).
   lib/basemaps.ts      Basemap catalog: terrain / standard / satellite / hybrid.
   lib/pois.ts          Overpass POIs (water, toilets, viewpoints): bbox query,
                        endpoint race, client-side route-corridor filter.
