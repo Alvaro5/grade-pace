@@ -172,6 +172,21 @@ const en = {
   demOffer:
     "GradePace can fetch elevation for this course from a terrain model instead. Only ~2 km map squares are requested, never your track.",
   demOfferButton: "Fetch elevation",
+  icuConnect: "Or connect intervals.icu",
+  icuHint:
+    "intervals.icu is a free training log that syncs from Garmin, COROS, Suunto and Polar. Paste your API key (intervals.icu → Settings → Developer) to pick runs directly, no file export. The key stays on this device and is only ever sent to intervals.icu. Strava-sourced activities aren't available through their API.",
+  icuKeyPlaceholder: "intervals.icu API key",
+  icuConnectBtn: "Connect",
+  icuLoad: "Load recent runs",
+  icuLoading: "Loading…",
+  icuEmpty: "No runs of 2 km or more in the last 120 days.",
+  icuAdd: "Add",
+  icuAdded: "Added",
+  icuAuthError:
+    "intervals.icu rejected this key. Check it under Settings → Developer.",
+  icuNetError: "Couldn't reach intervals.icu. Try again.",
+  icuRunError: (name: string) => `${name}: couldn't read this run's GPS data.`,
+  icuDisconnect: "Disconnect",
   footerBuiltBy: "Built by",
   footerTraining: "while training for the Imperial Trail 70k, Fontainebleau.",
   footerOpenSource: "Open source on GitHub",
@@ -494,6 +509,22 @@ const fr: Messages = {
   demOffer:
     "GradePace peut récupérer l'altitude de ce parcours depuis un modèle de terrain. Seuls des carrés de carte d'environ 2 km sont demandés, jamais votre trace.",
   demOfferButton: "Récupérer l'altitude",
+  icuConnect: "Ou connecter intervals.icu",
+  icuHint:
+    "intervals.icu est un carnet d'entraînement gratuit qui se synchronise depuis Garmin, COROS, Suunto et Polar. Collez votre clé API (intervals.icu → Settings → Developer) pour choisir vos sorties directement, sans export de fichier. La clé reste sur cet appareil et n'est envoyée qu'à intervals.icu. Les activités venant de Strava ne sont pas disponibles via leur API.",
+  icuKeyPlaceholder: "Clé API intervals.icu",
+  icuConnectBtn: "Connecter",
+  icuLoad: "Charger les sorties récentes",
+  icuLoading: "Chargement…",
+  icuEmpty: "Aucune sortie de 2 km ou plus sur les 120 derniers jours.",
+  icuAdd: "Ajouter",
+  icuAdded: "Ajoutée",
+  icuAuthError:
+    "intervals.icu a refusé cette clé. Vérifiez-la dans Settings → Developer.",
+  icuNetError: "Impossible de joindre intervals.icu. Réessayez.",
+  icuRunError: (name: string) =>
+    `${name} : données GPS illisibles pour cette sortie.`,
+  icuDisconnect: "Déconnecter",
   footerBuiltBy: "Créé par",
   footerTraining: "en préparant l'Imperial Trail 70k à Fontainebleau.",
   footerOpenSource: "Open source sur GitHub",
@@ -812,6 +843,22 @@ const es: Messages = {
   demOffer:
     "GradePace puede obtener la altitud de este recorrido de un modelo del terreno. Solo se piden cuadros de mapa de unos 2 km, nunca tu track.",
   demOfferButton: "Obtener altitud",
+  icuConnect: "O conectar intervals.icu",
+  icuHint:
+    "intervals.icu es un diario de entrenamiento gratuito que se sincroniza desde Garmin, COROS, Suunto y Polar. Pega tu clave API (intervals.icu → Settings → Developer) para elegir tus carreras directamente, sin exportar archivos. La clave se queda en este dispositivo y solo se envía a intervals.icu. Las actividades procedentes de Strava no están disponibles por su API.",
+  icuKeyPlaceholder: "Clave API de intervals.icu",
+  icuConnectBtn: "Conectar",
+  icuLoad: "Cargar carreras recientes",
+  icuLoading: "Cargando…",
+  icuEmpty: "Ninguna carrera de 2 km o más en los últimos 120 días.",
+  icuAdd: "Añadir",
+  icuAdded: "Añadida",
+  icuAuthError:
+    "intervals.icu rechazó esta clave. Compruébala en Settings → Developer.",
+  icuNetError: "No se pudo contactar con intervals.icu. Inténtalo de nuevo.",
+  icuRunError: (name: string) =>
+    `${name}: no se pudieron leer los datos GPS de esta carrera.`,
+  icuDisconnect: "Desconectar",
   footerBuiltBy: "Creado por",
   footerTraining: "mientras entrena para el Imperial Trail 70k, Fontainebleau.",
   footerOpenSource: "Código abierto en GitHub",
@@ -1131,6 +1178,22 @@ const de: Messages = {
   demOffer:
     "GradePace kann die Höhe für diese Strecke aus einem Geländemodell holen. Angefragt werden nur etwa 2 km große Kartenquadrate, nie dein Track.",
   demOfferButton: "Höhe laden",
+  icuConnect: "Oder intervals.icu verbinden",
+  icuHint:
+    "intervals.icu ist ein kostenloses Trainingstagebuch, das von Garmin, COROS, Suunto und Polar synchronisiert. Füge deinen API-Schlüssel ein (intervals.icu → Settings → Developer), um Läufe direkt auszuwählen, ohne Datei-Export. Der Schlüssel bleibt auf diesem Gerät und geht nur an intervals.icu. Aktivitäten aus Strava sind über deren API nicht verfügbar.",
+  icuKeyPlaceholder: "intervals.icu API-Schlüssel",
+  icuConnectBtn: "Verbinden",
+  icuLoad: "Letzte Läufe laden",
+  icuLoading: "Laden…",
+  icuEmpty: "Keine Läufe ab 2 km in den letzten 120 Tagen.",
+  icuAdd: "Hinzufügen",
+  icuAdded: "Hinzugefügt",
+  icuAuthError:
+    "intervals.icu hat diesen Schlüssel abgelehnt. Prüfe ihn unter Settings → Developer.",
+  icuNetError: "intervals.icu ist nicht erreichbar. Versuche es erneut.",
+  icuRunError: (name: string) =>
+    `${name}: GPS-Daten dieses Laufs nicht lesbar.`,
+  icuDisconnect: "Trennen",
   footerBuiltBy: "Erstellt von",
   footerTraining:
     "während des Trainings für den Imperial Trail 70k, Fontainebleau.",
@@ -1450,6 +1513,22 @@ const it: Messages = {
   demOffer:
     "GradePace può recuperare la quota di questo percorso da un modello del terreno. Vengono richiesti solo riquadri di mappa di circa 2 km, mai la tua traccia.",
   demOfferButton: "Recupera la quota",
+  icuConnect: "Oppure collega intervals.icu",
+  icuHint:
+    "intervals.icu è un diario di allenamento gratuito che si sincronizza da Garmin, COROS, Suunto e Polar. Incolla la tua chiave API (intervals.icu → Settings → Developer) per scegliere le corse direttamente, senza esportare file. La chiave resta su questo dispositivo e viene inviata solo a intervals.icu. Le attività provenienti da Strava non sono disponibili tramite la loro API.",
+  icuKeyPlaceholder: "Chiave API intervals.icu",
+  icuConnectBtn: "Collega",
+  icuLoad: "Carica le corse recenti",
+  icuLoading: "Caricamento…",
+  icuEmpty: "Nessuna corsa di almeno 2 km negli ultimi 120 giorni.",
+  icuAdd: "Aggiungi",
+  icuAdded: "Aggiunta",
+  icuAuthError:
+    "intervals.icu ha rifiutato questa chiave. Verificala in Settings → Developer.",
+  icuNetError: "Impossibile raggiungere intervals.icu. Riprova.",
+  icuRunError: (name: string) =>
+    `${name}: dati GPS di questa corsa illeggibili.`,
+  icuDisconnect: "Scollega",
   footerBuiltBy: "Creato da",
   footerTraining:
     "mentre si allena per l'Imperial Trail 70k, Fontainebleau.",

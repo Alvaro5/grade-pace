@@ -35,6 +35,12 @@ import {
 } from "./lib/pacing";
 import { fmtClock, fmtClockShort, fmtPace } from "./lib/format";
 import { DemError, demElevations, makeBrowserTileFetcher } from "./lib/dem";
+import {
+  fetchIntervalsRuns,
+  fetchIntervalsTrack,
+  IntervalsError,
+  type IntervalsActivity,
+} from "./lib/intervals";
 import { GRADE_LEGEND } from "./lib/gradeColor";
 import { isBasemapId, type BasemapId } from "./lib/basemaps";
 import {
@@ -868,6 +874,25 @@ function GpxUpload({
   const [exampleShown, setExampleShown] = useState<ExampleKey | null>(null);
   const [calibRuns, setCalibRuns] = useState<CalibRun[]>([]);
   const [calibError, setCalibError] = useState<string | null>(null);
+  // intervals.icu connection — the calibration path without file juggling.
+  // The API key is the user's own credential for their own data: kept on
+  // this device (localStorage, guarded) and sent only to intervals.icu.
+  const [icuOpen, setIcuOpen] = useState(false);
+  const [icuKey, setIcuKey] = useState<string>(() => {
+    try {
+      return localStorage.getItem("gp-icu-key") ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const [icuKeyInput, setIcuKeyInput] = useState("");
+  const [icuRuns, setIcuRuns] = useState<IntervalsActivity[] | null>(null);
+  const [icuLoading, setIcuLoading] = useState(false);
+  const [icuError, setIcuError] = useState<string | null>(null);
+  const [icuBusyId, setIcuBusyId] = useState<string | null>(null);
+  const [icuAddedIds, setIcuAddedIds] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
   const calibId = useRef(0);
   // True while the terrain factor comes from a measured fit — narrows the
   // finish range. Manually touching the terrain slider makes it a guess again.
@@ -1009,11 +1034,126 @@ function GpxUpload({
     });
   }
 
-  // Ingest one or several recorded runs. Per file: parse, take the MOVING
-  // time from the raw timed points (ground truth, fixed forever), and keep
-  // the resampled geometry so the fit itself can be re-derived from whatever
-  // the effort inputs currently say (see CalibRun). Files that fail — no
-  // timestamps, unreadable — are reported by name without blocking the rest.
+  // One recorded effort → one CalibRun: MOVING time from the raw timed
+  // points (ground truth, fixed forever) plus the resampled geometry so the
+  // fit re-derives from whatever the effort inputs currently say. Shared by
+  // the file-upload path and the intervals.icu path — both must produce
+  // exactly the same shape or the fits would depend on where a run came
+  // from. Returns null when the points carry no usable timing.
+  function buildCalibRun(points: TrackPoint[], name: string): CalibRun | null {
+    const movingSec = movingTimeSec(points);
+    if (movingSec === null || movingSec === 0) return null;
+    const resampled = resampleEven(
+      points,
+      cumulativeDistances(points),
+      RESAMPLE_INTERVAL_M,
+    );
+    const dists = resampled.dists;
+    const grades = gradients(
+      smoothElevationByDistance(resampled.points, dists, SMOOTH_WINDOW_M),
+      dists,
+    );
+    const elapsedSec = actualSegmentTimes(points)!.reduce(
+      (sum, t2) => sum + t2,
+      0,
+    );
+    return {
+      id: ++calibId.current,
+      fileName: name,
+      dateMs: points[0].time ?? null,
+      movingSec,
+      elapsedSec,
+      dists,
+      grades,
+    };
+  }
+
+  async function loadIcuRuns(key: string) {
+    setIcuLoading(true);
+    setIcuError(null);
+    try {
+      const runs = await fetchIntervalsRuns(key);
+      setIcuRuns(runs.slice(0, 15)); // recent is what calibration wants
+      trackEvent("icu-connect", { runs: runs.length });
+    } catch (err) {
+      setIcuRuns(null);
+      setIcuError(
+        err instanceof IntervalsError && err.code === "auth"
+          ? t.icuAuthError
+          : t.icuNetError,
+      );
+      trackEvent("icu-error", {
+        code: err instanceof IntervalsError ? err.code : "other",
+      });
+      console.error(err);
+    }
+    setIcuLoading(false);
+  }
+
+  function connectIcu() {
+    const key = icuKeyInput.trim();
+    if (!key) return;
+    setIcuKey(key);
+    try {
+      localStorage.setItem("gp-icu-key", key);
+    } catch {
+      /* private browsing: connection still works for this session */
+    }
+    loadIcuRuns(key);
+  }
+
+  function disconnectIcu() {
+    setIcuKey("");
+    setIcuKeyInput("");
+    setIcuRuns(null);
+    setIcuError(null);
+    setIcuAddedIds(new Set());
+    setIcuOpen(false);
+    try {
+      localStorage.removeItem("gp-icu-key");
+    } catch {
+      /* nothing stored */
+    }
+  }
+
+  // One click on a listed run: streams → TrackPoints → the SAME CalibRun
+  // builder as an uploaded file, so a connected run and an uploaded run are
+  // indistinguishable to the fit.
+  async function addIcuRun(activity: IntervalsActivity) {
+    if (icuBusyId !== null) return;
+    setIcuBusyId(activity.id);
+    setIcuError(null);
+    try {
+      const points = await fetchIntervalsTrack(
+        icuKey,
+        activity.id,
+        activity.startMs,
+      );
+      const run = buildCalibRun(points, activity.name);
+      if (run === null) {
+        setIcuError(t.icuRunError(activity.name));
+        trackEvent("calibrate-error", { code: "no-time" });
+      } else {
+        setCalibRuns((prev) => [...prev, run]);
+        setIcuAddedIds((prev) => new Set(prev).add(activity.id));
+        trackEvent("calibrate-run", { count: 1, source: "icu" });
+      }
+    } catch (err) {
+      setIcuError(
+        err instanceof IntervalsError && err.code === "auth"
+          ? t.icuAuthError
+          : t.icuRunError(activity.name),
+      );
+      trackEvent("icu-error", {
+        code: err instanceof IntervalsError ? err.code : "other",
+      });
+      console.error(err);
+    }
+    setIcuBusyId(null);
+  }
+
+  // Ingest one or several recorded runs. Files that fail — no timestamps,
+  // unreadable — are reported by name without blocking the rest.
   function handleCalibFiles(event: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
     event.target.value = ""; // allow re-picking the same file later
@@ -1023,34 +1163,11 @@ function GpxUpload({
       files.map(async (file) => {
         try {
           const points = parseGpx(await file.text());
-          const movingSec = movingTimeSec(points);
-          if (movingSec === null || movingSec === 0) {
+          const run = buildCalibRun(points, file.name);
+          if (run === null) {
             trackEvent("calibrate-error", { code: "no-time" });
             return { err: t.calibNoTime(file.name) };
           }
-          const resampled = resampleEven(
-            points,
-            cumulativeDistances(points),
-            RESAMPLE_INTERVAL_M,
-          );
-          const dists = resampled.dists;
-          const grades = gradients(
-            smoothElevationByDistance(resampled.points, dists, SMOOTH_WINDOW_M),
-            dists,
-          );
-          const elapsedSec = actualSegmentTimes(points)!.reduce(
-            (sum, t2) => sum + t2,
-            0,
-          );
-          const run: CalibRun = {
-            id: ++calibId.current,
-            fileName: file.name,
-            dateMs: points[0].time ?? null,
-            movingSec,
-            elapsedSec,
-            dists,
-            grades,
-          };
           return { run };
         } catch (err) {
           console.error(err);
@@ -2852,6 +2969,117 @@ function GpxUpload({
                 className="sr-only"
               />
             </label>
+            {/* intervals.icu: the same runs without the file juggling. It
+                syncs from Garmin/COROS/Suunto/Polar and its API is browser-
+                callable with the user's own key — the only wearable bridge
+                a zero-backend app can offer. */}
+            <div className="mt-3">
+              {icuKey === "" ? (
+                !icuOpen ? (
+                  <button
+                    type="button"
+                    onClick={() => setIcuOpen(true)}
+                    className={`rounded text-sm text-zinc-500 underline decoration-zinc-600 underline-offset-2 transition-colors hover:text-zinc-200 light:hover:text-zinc-800 ${focusRing}`}
+                  >
+                    {t.icuConnect}
+                  </button>
+                ) : (
+                  <div className="space-y-2">
+                    <p className="text-sm text-zinc-400 light:text-zinc-600">
+                      {t.icuHint}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="password"
+                        value={icuKeyInput}
+                        onChange={(e) => setIcuKeyInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") connectIcu();
+                        }}
+                        placeholder={t.icuKeyPlaceholder}
+                        aria-label={t.icuKeyPlaceholder}
+                        autoComplete="off"
+                        className={`${inputClass} w-56`}
+                      />
+                      <button
+                        type="button"
+                        onClick={connectIcu}
+                        disabled={!icuKeyInput.trim() || icuLoading}
+                        className={`${btnSecondaryClass} disabled:cursor-not-allowed disabled:opacity-60`}
+                      >
+                        {icuLoading ? t.icuLoading : t.icuConnectBtn}
+                      </button>
+                    </div>
+                  </div>
+                )
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500">
+                    <span className="font-semibold uppercase tracking-wider">
+                      intervals.icu
+                    </span>
+                    {icuLoading && <span>{t.icuLoading}</span>}
+                    {!icuLoading && icuRuns === null && (
+                      <button
+                        type="button"
+                        onClick={() => loadIcuRuns(icuKey)}
+                        className={`rounded underline decoration-zinc-600 underline-offset-2 transition-colors hover:text-zinc-200 light:hover:text-zinc-800 ${focusRing}`}
+                      >
+                        {t.icuLoad}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={disconnectIcu}
+                      className={`rounded underline decoration-zinc-600 underline-offset-2 transition-colors hover:text-zinc-200 light:hover:text-zinc-800 ${focusRing}`}
+                    >
+                      {t.icuDisconnect}
+                    </button>
+                  </div>
+                  {icuRuns !== null && icuRuns.length === 0 && (
+                    <p className="text-xs text-zinc-500">{t.icuEmpty}</p>
+                  )}
+                  {icuRuns?.map((a) => (
+                    <div
+                      key={a.id}
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-zinc-700 bg-zinc-800/60 px-3 py-2 text-sm text-zinc-300 light:border-zinc-300 light:bg-zinc-100 light:text-zinc-700"
+                    >
+                      <span className="font-medium text-zinc-100 light:text-zinc-900">
+                        {a.name}
+                      </span>
+                      <span className="text-zinc-500">
+                        {new Date(a.startMs).toLocaleDateString(
+                          { en: "en-US", fr: "fr-FR", es: "es-ES", de: "de-DE", it: "it-IT" }[lang],
+                          { day: "numeric", month: "short" },
+                        )}{" "}
+                        · {distStr(a.distanceKm)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => addIcuRun(a)}
+                        disabled={icuAddedIds.has(a.id) || icuBusyId !== null}
+                        className={`ml-auto rounded text-sm font-medium transition-colors ${
+                          icuAddedIds.has(a.id)
+                            ? "cursor-default text-emerald-400 light:text-emerald-600"
+                            : "text-zinc-300 underline decoration-zinc-600 underline-offset-2 hover:text-emerald-400 disabled:opacity-60 light:text-zinc-700 light:hover:text-emerald-700"
+                        } ${focusRing}`}
+                      >
+                        {icuAddedIds.has(a.id)
+                          ? t.icuAdded
+                          : icuBusyId === a.id
+                            ? t.icuLoading
+                            : t.icuAdd}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {icuError && (
+                <div role="alert" className={`mt-2 ${alertClass}`}>
+                  {icuError}
+                </div>
+              )}
+            </div>
             {calibError && (
               <div role="alert" className={`mt-3 ${alertClass}`}>
                 {calibError}

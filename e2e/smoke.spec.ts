@@ -175,3 +175,55 @@ test("DEM correction re-grounds elevation and can be reverted", async ({
   await expect(page.getByText("from the GPX file.")).toBeVisible();
   await expect(page.getByText(/re-grounded/)).toHaveCount(0);
 });
+
+test("intervals.icu connect lists runs and feeds the calibration fit", async ({
+  page,
+}) => {
+  // One 9 km flat run at exactly 3 m/s: 301 points, 10 s and ~30 m apart.
+  // Against the default 6:00/km flat pace the fit must land at ×0.93
+  // (3000 s moving ÷ 3240 s predicted) — a full-pipeline assertion no
+  // stubbed-out shortcut could satisfy.
+  const n = 301;
+  const streams = [
+    { type: "time", data: Array.from({ length: n }, (_, i) => i * 10) },
+    {
+      type: "latlng",
+      data: Array.from({ length: n }, (_, i) => [48.4 + i * 0.00027, 2.6]),
+    },
+    { type: "altitude", data: Array.from({ length: n }, () => 100) },
+  ];
+  await page.route(/intervals\.icu\/api\/v1\/athlete\/0\/activities/, (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: "i77",
+          type: "Run",
+          name: "Morning trail",
+          start_date: "2026-07-28T06:00:00Z",
+          distance: 9000,
+          moving_time: 3000,
+        },
+      ],
+    }),
+  );
+  await page.route(/intervals\.icu\/api\/v1\/activity\/i77\/streams/, (route) =>
+    route.fulfill({ json: streams }),
+  );
+
+  await page.goto("/");
+  await expect(page.getByText("Projected finish")).toBeVisible();
+  await page.locator("summary", { hasText: "Calibrate from a real run" }).click();
+  await page.getByRole("button", { name: "Or connect intervals.icu" }).click();
+  await page.getByLabel("intervals.icu API key").fill("e2e-key");
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+
+  await expect(page.getByText("Morning trail")).toBeVisible();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  // The added run joins the fit list with its measured factor (≈0.925,
+  // right on the display-rounding boundary, so accept either side)…
+  await expect(page.getByText(/×0\.9[23]/).first()).toBeVisible();
+  // …and the median-apply button offers it for the plan.
+  await expect(
+    page.getByRole("button", { name: /Use ×0\.9[23]/ }),
+  ).toBeVisible();
+});

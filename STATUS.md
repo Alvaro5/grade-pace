@@ -1001,6 +1001,33 @@
     `scripts/dem-check.mjs` = live-tile harness. Copy in five languages.
     243 unit tests, 8 e2e.
 
+- **intervals.icu connect (research roadmap P5) — calibration without file
+  juggling.** New `src/lib/intervals.ts` (+9 tests): intervals.icu's API is
+  free, per-user-keyed and CORS-open to browsers, and the platform syncs
+  FROM Garmin, COROS, Suunto, Polar and Wahoo — the one wearable bridge a
+  zero-backend app can offer (Garmin's own API is partner-gated with
+  sign-ups on hold; Strava now costs $11.99/mo with a 1-athlete cap).
+  In the calibration card: "Or connect intervals.icu" → paste API key
+  (Settings → Developer) → recent runs (≥2 km, last 120 days, newest 15)
+  listed with date + distance → one click per run pulls its
+  time/latlng/altitude streams and feeds `buildCalibRun`, the SAME builder
+  the file path uses (extracted in this change), so connected and uploaded
+  runs are indistinguishable to the fit. Key stored on-device only
+  (`gp-icu-key`, guarded), sent only to intervals.icu; the hint says so and
+  names the Strava exclusion (their terms bar Strava-sourced activities
+  from the intervals.icu API).
+  - Stream parsing is deliberately shape-tolerant (array-of-{type,data} and
+    object-map forms, null GPS gaps skipped, altitude forward-filled,
+    no-altitude refused with a typed error) because this integration
+    CANNOT be live-verified without a real account — flagged here: first
+    session with a real key should confirm; errors are typed (`auth` /
+    `network` / `shape`) and surfaced per-action in the UI.
+  - e2e #9 mocks the API and drives the whole flow: connect → list → add →
+    the synthetic 3 m/s run lands in the fit list at ×0.92-0.93 with the
+    apply button offering it. Analytics: `icu-connect` (run count),
+    `icu-error` (code), `calibrate-run` now carries `source: "icu"`.
+    Copy in five languages. 252 unit tests, 9 e2e.
+
 ## Next
 - **Owner-gated** (explicitly deferred, do not start without a decision):
   mobile real-device pass; custom domain.

@@ -34,8 +34,10 @@ wall. GradePace is built around three ideas the mainstream tools skip:
 - **Self-calibration instead of guessed knobs.** Upload a run you recorded and
   GradePace inverts its own model against it: it *measures* your personal terrain
   factor (with stopped time filtered out) rather than asking you to invent one.
-  Route exports with synthetic timestamps are detected and refused. This is the
-  moat — Strava has the data to self-calibrate and doesn't.
+  Runs can also come straight from [intervals.icu](https://intervals.icu) (free,
+  syncs from Garmin, COROS, Suunto and Polar) with one pasted API key — no file
+  export. Route exports with synthetic timestamps are detected and refused. This
+  is the moat — Strava has the data to self-calibrate and doesn't.
 - **Honest uncertainty.** Pre-race prediction can't beat day-of biology (sleep,
   heat, and fueling swing a 70 km race by 20–40 min). The finish is shown as a
   range — −8%/+10% uncalibrated, −5%/+7% once calibrated — with the model's
@@ -172,6 +174,8 @@ src/
   lib/gradeColor.ts    Shared grade→color scale (chart + map + share card).
   lib/dem.ts           Terrain-model elevation: terrarium tile math, decode,
                        bilinear sampling (keyless AWS terrain tiles).
+  lib/intervals.ts     intervals.icu bridge: recent runs + activity streams
+                       with the user's own API key, for calibration.
   lib/basemaps.ts      Basemap catalog: terrain / standard / satellite / hybrid.
   lib/pois.ts          Overpass POIs (water, toilets, viewpoints): bbox query,
                        endpoint race, client-side route-corridor filter.
