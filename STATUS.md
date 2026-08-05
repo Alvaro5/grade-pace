@@ -1061,6 +1061,32 @@
   from these two anchors; it needs the actual preferred-transition-on-
   gradient literature (transition speed vs grade curve) first.
 
+- **Heat model v2 (research roadmap T2) — landing headline unchanged
+  (weather only acts inside the 16-day horizon).** Three evidence-backed
+  changes to `weather.ts`:
+  1. *The %/°C slope now scales with pace* (`heatSlopePctPerC`): 0.2%/°C at
+     3:30/km rising linearly to 1.0%/°C at 5:00/km, then SATURATED (no
+     field data slower; saturate, never extrapolate). Ely 2007's quartiles
+     + converted pace-band tables: heat costs a mid-packer ~5× what it
+     costs an elite, and the old flat 0.6%/°C under-penalized most actual
+     users. App passes the flat pace (sec/km) in.
+  2. *Input is the feels-like max* (`apparent_temperature_max` added to the
+     Open-Meteo daily call; humidity/wind/radiation folded in by the
+     provider, no home-brewed WBGT formula), falling back to air max when
+     the model omits it. Fluid-bump suggestion uses the same input.
+  3. *Cap 12% → 8%* — the largest well-sourced marathon estimate
+     (Running Writings 2025 reanalysis of 3,891 performances).
+  On the Fontainebleau example day (24–37 °C): old model hit its 12% cap;
+  v2 gives a 6:00/km runner the 8% cap and a 3:45/km runner ~2.9% — the
+  differentiation is the point. 259 unit tests.
+- **Calibration guidance: past race first (research roadmap T2, copy).**
+  calibIntro now says the best calibration input is a recorded RACE or
+  hard effort: an easy jog fits a factor that is too slow, and the
+  prediction literature (UltraSignup-percentile 87.5% vs Riegel 80% on 60
+  races) says one past race outranks a pile of training runs. Five
+  languages. The real fix for easy-run contamination (HR admission gate)
+  stays on the roadmap.
+
 ## Next
 - **Owner-gated** (explicitly deferred, do not start without a decision):
   mobile real-device pass; custom domain.

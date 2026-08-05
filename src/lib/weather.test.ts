@@ -4,6 +4,7 @@ import {
   fetchRaceWeather,
   fetchUtcOffsetSec,
   heatFluidBumpMlPerH,
+  heatSlopePctPerC,
   heatSlowdownPct,
   HEAT_PCT_CAP,
 } from "./weather";
@@ -26,20 +27,35 @@ describe("daysUntil", () => {
   });
 });
 
+describe("heatSlopePctPerC", () => {
+  it("scales with pace: elites ~0.2, saturating at 1.0 by 5:00/km", () => {
+    expect(heatSlopePctPerC(200)).toBeCloseTo(0.2, 5); // 3:20/km, clamped low
+    expect(heatSlopePctPerC(210)).toBeCloseTo(0.2, 5); // 3:30/km anchor
+    expect(heatSlopePctPerC(255)).toBeCloseTo(0.6, 5); // midpoint
+    expect(heatSlopePctPerC(300)).toBeCloseTo(1.0, 5); // 5:00/km anchor
+    // SATURATED past the data, never extrapolated: 6:00/km == 5:00/km.
+    expect(heatSlopePctPerC(360)).toBeCloseTo(1.0, 5);
+    expect(heatSlopePctPerC(NaN)).toBeCloseTo(1.0, 5); // safe default
+  });
+});
+
 describe("heatSlowdownPct", () => {
   it("is zero at or below the onset", () => {
-    expect(heatSlowdownPct(10)).toBe(0);
-    expect(heatSlowdownPct(16)).toBe(0);
+    expect(heatSlowdownPct(10, 360)).toBe(0);
+    expect(heatSlowdownPct(16, 360)).toBe(0);
   });
 
-  it("grows 0.6%/°C above 16 °C", () => {
-    expect(heatSlowdownPct(26)).toBeCloseTo(6, 5);
-    expect(heatSlowdownPct(31)).toBeCloseTo(9, 5);
+  it("grows per °C above 16 °C at the pace-scaled slope", () => {
+    // Mid-pack (≥5:00/km → 1.0%/°C): 22 °C feels-like costs 6%.
+    expect(heatSlowdownPct(22, 360)).toBeCloseTo(6, 5);
+    // The same day costs an elite (3:30/km → 0.2%/°C) five times less.
+    expect(heatSlowdownPct(22, 210)).toBeCloseTo(1.2, 5);
   });
 
-  it("caps at the ceiling and survives garbage", () => {
-    expect(heatSlowdownPct(60)).toBe(HEAT_PCT_CAP);
-    expect(heatSlowdownPct(NaN)).toBe(0);
+  it("caps at 8% and survives garbage", () => {
+    expect(HEAT_PCT_CAP).toBe(8); // the largest well-sourced estimate
+    expect(heatSlowdownPct(60, 360)).toBe(HEAT_PCT_CAP);
+    expect(heatSlowdownPct(NaN, 360)).toBe(0);
   });
 });
 
@@ -94,6 +110,7 @@ describe("fetchRaceWeather", () => {
   const daily = {
     temperature_2m_max: [27.3],
     temperature_2m_min: [13.9],
+    apparent_temperature_max: [30.1],
     precipitation_probability_max: [20],
     wind_speed_10m_max: [18.4],
   };
@@ -107,6 +124,7 @@ describe("fetchRaceWeather", () => {
     expect(w).toEqual({
       tMaxC: 27.3,
       tMinC: 13.9,
+      feelsMaxC: 30.1,
       precipProbPct: 20,
       windMaxKmh: 18.4,
       // Resolved from the coordinates by the API (timezone=auto). The daylight
@@ -152,6 +170,7 @@ describe("fetchRaceWeather", () => {
     })) as unknown as typeof fetch;
     const w = await fetchRaceWeather(48, 2, "2026-09-12", fetchFn);
     expect(w?.tMaxC).toBe(22);
+    expect(w?.feelsMaxC).toBeNull(); // heat model falls back to air max
     expect(w?.precipProbPct).toBeNull();
     expect(w?.windMaxKmh).toBeNull();
   });

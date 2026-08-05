@@ -89,7 +89,10 @@ Race logistics are part of the plan: a stop time per aid station (with
 per-station overrides — `33(8)` means 8 minutes at that one), cutoff-barrier
 warnings, wall-clock ETAs from your start time, and, within 16 days of your
 race date, a race-day forecast that widens the slow end of the range when heat
-is coming and suggests a fluid bump.
+is coming and suggests a fluid bump. The heat penalty runs on the feels-like
+temperature (humidity counts) and scales with your pace: field data says a hot
+day costs a mid-packer several times what it costs an elite, so it does here
+too.
 
 Set a race date and a start time and the plan also tells you **which kilometres
 you run in the dark**: sunrise, sunset, and the headlamp window, shaded on the

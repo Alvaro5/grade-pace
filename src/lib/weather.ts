@@ -15,6 +15,10 @@
 export type RaceWeather = {
   tMinC: number;
   tMaxC: number;
+  // "Feels like" daily max (Open-Meteo apparent temperature: humidity, wind
+  // and radiation folded in). The heat model's input — a 30 °C humid day
+  // punishes like a 37 °C dry one, and air temp alone can't see that.
+  feelsMaxC: number | null;
   precipProbPct: number | null; // max daily probability; null when the model has none
   windMaxKmh: number | null;
   // The course's real UTC offset on race day, resolved by the API from the
@@ -41,18 +45,40 @@ export function daysUntil(dateISO: string, todayISO: string): number | null {
   return Math.round((a - b) / 86_400_000);
 }
 
-// Expected slowdown from heat, as a percent of moving time, from the daily
-// max. Grounded in marathon/ultra field data (Ely 2007, El Helou 2012):
-// recreational pace degrades roughly half a percent to a percent per °C once
-// air max clears the mid-teens; we use 0.6%/°C above 16 °C, capped at 12%.
-// Conservative middle, applied ONLY to the slow end of the range.
+// Expected slowdown from heat, as a percent of moving time. Two evidence-
+// backed refinements over the old flat 0.6%/°C (Ely 2007 quartiles,
+// El Helou 2012's 1.79M performances, Running Writings' 2025 reanalysis):
+// - The slope SCALES WITH PACE. Elites lose ~0.2%/°C; converted pace-band
+//   field data gives ~0.9-1.0%/°C by 8:00/mile. Linear between 3:30/km and
+//   5:00/km, then SATURATED — there is no data slower, so the curve stops
+//   rather than extrapolates. Slower runners (most trail runners) now get
+//   the penalty the field data actually shows for them.
+// - The input is the FEELS-LIKE max when available (apparent temperature:
+//   humidity/wind/radiation), since Ely's axis was WBGT, not dry air.
+// - Cap dropped 12% → 8%: the largest well-sourced marathon estimate.
+// Applied ONLY to the slow end of the range, as before.
 export const HEAT_ONSET_C = 16;
-export const HEAT_PCT_PER_C = 0.6;
-export const HEAT_PCT_CAP = 12;
+export const HEAT_PCT_CAP = 8;
+export const HEAT_SLOPE_MIN = 0.2; // %/°C at ≤3:30/km
+export const HEAT_SLOPE_MAX = 1.0; // %/°C at ≥5:00/km
 
-export function heatSlowdownPct(tMaxC: number): number {
-  if (!Number.isFinite(tMaxC)) return 0;
-  return Math.min(HEAT_PCT_CAP, Math.max(0, (tMaxC - HEAT_ONSET_C) * HEAT_PCT_PER_C));
+export function heatSlopePctPerC(paceSecPerKm: number): number {
+  const lo = 210; // 3:30/km
+  const hi = 300; // 5:00/km
+  if (!Number.isFinite(paceSecPerKm)) return HEAT_SLOPE_MAX;
+  const t = Math.min(1, Math.max(0, (paceSecPerKm - lo) / (hi - lo)));
+  return HEAT_SLOPE_MIN + t * (HEAT_SLOPE_MAX - HEAT_SLOPE_MIN);
+}
+
+export function heatSlowdownPct(
+  feelsMaxC: number,
+  paceSecPerKm: number = 300,
+): number {
+  if (!Number.isFinite(feelsMaxC)) return 0;
+  return Math.min(
+    HEAT_PCT_CAP,
+    Math.max(0, (feelsMaxC - HEAT_ONSET_C) * heatSlopePctPerC(paceSecPerKm)),
+  );
 }
 
 // Suggested extra drinking in the heat: +25 ml/h per °C above 18 °C, capped
@@ -110,7 +136,7 @@ export async function fetchRaceWeather(
   const rLon = lon.toFixed(2);
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${rLat}&longitude=${rLon}` +
-    `&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max` +
+    `&daily=temperature_2m_max,temperature_2m_min,apparent_temperature_max,precipitation_probability_max,wind_speed_10m_max` +
     `&timezone=auto&start_date=${dateISO}&end_date=${dateISO}`;
   try {
     const res = await fetchFn(url, { signal });
@@ -120,6 +146,7 @@ export async function fetchRaceWeather(
       daily?: {
         temperature_2m_max?: (number | null)[];
         temperature_2m_min?: (number | null)[];
+        apparent_temperature_max?: (number | null)[];
         precipitation_probability_max?: (number | null)[];
         wind_speed_10m_max?: (number | null)[];
       };
@@ -127,11 +154,13 @@ export async function fetchRaceWeather(
     const tMax = data.daily?.temperature_2m_max?.[0];
     const tMin = data.daily?.temperature_2m_min?.[0];
     if (typeof tMax !== "number" || typeof tMin !== "number") return null;
+    const feels = data.daily?.apparent_temperature_max?.[0];
     const precip = data.daily?.precipitation_probability_max?.[0];
     const wind = data.daily?.wind_speed_10m_max?.[0];
     return {
       tMaxC: tMax,
       tMinC: tMin,
+      feelsMaxC: typeof feels === "number" ? feels : null,
       precipProbPct: typeof precip === "number" ? precip : null,
       windMaxKmh: typeof wind === "number" ? wind : null,
       utcOffsetSec:

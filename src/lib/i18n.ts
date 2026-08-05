@@ -97,7 +97,7 @@ const en = {
   calibMeasure: "· measure your terrain factor",
   calibApplied: (factor: string) => `· applied ×${factor}`,
   calibIntro:
-    "Upload one or more runs you recorded (with timestamps). We compare each against the model, stops filtered out, and measure your personal terrain factor. One run is one day; several runs make the measurement steady.",
+    "Upload one or more runs you recorded (with timestamps). We compare each against the model, stops filtered out, and measure your personal terrain factor. One run is one day; several runs make the measurement steady. Best input: a recorded RACE or hard effort. An easy jog fits a factor that is too slow, and one past race predicts better than a pile of training runs.",
   calibUploadAria: "Upload recorded run GPX files for calibration",
   calibNoTime: (file: string) =>
     `${file}: no timestamps, so it looks like a planned route. Export the recorded activity (Strava, Garmin, COROS…) instead.`,
@@ -432,7 +432,7 @@ const fr: Messages = {
   calibMeasure: "· mesurez votre facteur terrain",
   calibApplied: (factor: string) => `· appliqué ×${factor}`,
   calibIntro:
-    "Importez une ou plusieurs sorties enregistrées (avec horodatage). Chacune est comparée au modèle, arrêts filtrés, pour mesurer votre facteur terrain personnel. Une sortie = un jour ; plusieurs sorties stabilisent la mesure.",
+    "Importez une ou plusieurs sorties enregistrées (avec horodatage). Chacune est comparée au modèle, arrêts filtrés, pour mesurer votre facteur terrain personnel. Une sortie = un jour ; plusieurs sorties stabilisent la mesure. Le meilleur signal : une COURSE enregistrée ou une sortie à bloc. Un footing tranquille donne un facteur trop lent, et une seule course passée prédit mieux qu'une pile d'entraînements.",
   calibUploadAria:
     "Importer des sorties enregistrées (GPX) pour la calibration",
   calibNoTime: (file: string) =>
@@ -767,7 +767,7 @@ const es: Messages = {
   calibMeasure: "· mide tu factor de terreno",
   calibApplied: (factor: string) => `· aplicado ×${factor}`,
   calibIntro:
-    "Sube una o varias salidas grabadas (con marcas de tiempo). Cada una se compara con el modelo, filtrando las paradas, para medir tu factor de terreno personal. Una salida = un día; varias salidas estabilizan la medición.",
+    "Sube una o varias salidas grabadas (con marcas de tiempo). Cada una se compara con el modelo, filtrando las paradas, para medir tu factor de terreno personal. Una salida = un día; varias salidas estabilizan la medición. La mejor señal: una CARRERA grabada o un esfuerzo fuerte. Un trote suave da un factor demasiado lento, y una sola carrera pasada predice mejor que un montón de entrenamientos.",
   calibUploadAria: "Subir salidas grabadas (GPX) para calibrar",
   calibNoTime: (file: string) =>
     `${file}: sin marcas de tiempo, parece una ruta planificada. Exporta la actividad grabada (Strava, Garmin, COROS…).`,
@@ -1101,7 +1101,7 @@ const de: Messages = {
   calibMeasure: "· miss deinen Gelände-Faktor",
   calibApplied: (factor: string) => `· angewendet ×${factor}`,
   calibIntro:
-    "Lade einen oder mehrere aufgezeichnete Läufe (mit Zeitstempeln) hoch. Jeder wird mit dem Modell verglichen, Pausen herausgefiltert, um deinen persönlichen Gelände-Faktor zu messen. Ein Lauf = ein Tag; mehrere Läufe stabilisieren die Messung.",
+    "Lade einen oder mehrere aufgezeichnete Läufe (mit Zeitstempeln) hoch. Jeder wird mit dem Modell verglichen, Pausen herausgefiltert, um deinen persönlichen Gelände-Faktor zu messen. Ein Lauf = ein Tag; mehrere Läufe stabilisieren die Messung. Das beste Signal: ein aufgezeichneter WETTKAMPF oder ein harter Lauf. Ein lockerer Dauerlauf ergibt einen zu langsamen Faktor, und ein einziges vergangenes Rennen sagt mehr voraus als ein Stapel Trainingsläufe.",
   calibUploadAria: "Aufgezeichnete Läufe (GPX) zur Kalibrierung hochladen",
   calibNoTime: (file: string) =>
     `${file}: keine Zeitstempel, sieht nach einer geplanten Route aus. Exportiere stattdessen die aufgezeichnete Aktivität (Strava, Garmin, COROS…).`,
@@ -1437,7 +1437,7 @@ const it: Messages = {
   calibMeasure: "· misura il tuo fattore terreno",
   calibApplied: (factor: string) => `· applicato ×${factor}`,
   calibIntro:
-    "Carica una o più uscite registrate (con marcatura temporale). Ognuna viene confrontata col modello, soste filtrate, per misurare il tuo fattore terreno personale. Un'uscita = un giorno; più uscite stabilizzano la misura.",
+    "Carica una o più uscite registrate (con marcatura temporale). Ognuna viene confrontata col modello, soste filtrate, per misurare il tuo fattore terreno personale. Un'uscita = un giorno; più uscite stabilizzano la misura. Il segnale migliore: una GARA registrata o uno sforzo intenso. Una corsetta tranquilla dà un fattore troppo lento, e una sola gara passata predice meglio di una pila di allenamenti.",
   calibUploadAria: "Carica uscite registrate (GPX) per la calibrazione",
   calibNoTime: (file: string) =>
     `${file}: nessuna marcatura temporale, sembra un percorso pianificato. Esporta invece l'attività registrata (Strava, Garmin, COROS…).`,

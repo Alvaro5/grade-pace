@@ -1781,9 +1781,15 @@ function GpxUpload({
   // A hot race-day forecast widens the SLOW end of the honest range (heat
   // never makes you faster); the central estimate deliberately never moves.
   // A forecast is a risk to plan around, not a measurement of you.
+  // Input: feels-like max when the model provides it (humidity counts),
+  // else air max; the slope scales with the runner's flat pace (slower
+  // runners lose more per °C — Ely's quartile data, saturated past 5:00/km).
   const heatPct =
     weather.status === "ok" && weather.data
-      ? heatSlowdownPct(weather.data.tMaxC)
+      ? heatSlowdownPct(
+          weather.data.feelsMaxC ?? weather.data.tMaxC,
+          enginePaceSecPerKm,
+        )
       : 0;
   const heatExtraSec = (timeSec * heatPct) / 100;
   const adjRange = {
@@ -3728,7 +3734,7 @@ function GpxUpload({
                       {" "}
                       {t.weatherHeat(
                         fmtClockShort(heatExtraSec),
-                        `${fluidStr(heatFluidBumpMlPerH(weather.data.tMaxC))}/h`,
+                        `${fluidStr(heatFluidBumpMlPerH(weather.data.feelsMaxC ?? weather.data.tMaxC))}/h`,
                       )}
                     </span>
                   )}
