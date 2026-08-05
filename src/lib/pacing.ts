@@ -403,6 +403,25 @@ export function costRatio(g: number): number {
   );
 }
 
+// Late-race fade is not gradient-uniform. The largest pacing dataset on the
+// question (16,518 athletes across UTMB/CCC/Javelina editions, IJERPH 2022)
+// found second-half slowdown concentrates on DESCENTS — athletes slowed
+// ~24% more on downhill than uphill sections — and two independent
+// checkpoint studies agree uphill speed is the most defended (roughly half
+// the fade of level/downhill). Mechanism: eccentric quad damage taxes
+// braking, not climbing. So the fade RATE is weighted by segment gradient:
+// climbs fade at 0.6×, level at 1.0×, descents at 1.4×, linearly
+// interpolated over ±5% so the weight is continuous (no cliff in the split
+// shape at a class boundary). The MAGNITUDE knob stays a fixed
+// literature-shaped constant — this changes the fade's shape, never fits
+// it, so the terrain/fatigue identifiability rule is untouched.
+export function fadeGradeWeight(g: number): number {
+  if (g <= -0.05) return 1.4;
+  if (g < 0) return 1 + (g / -0.05) * 0.4;
+  if (g < 0.05) return 1 - (g / 0.05) * 0.4;
+  return 0.6;
+}
+
 // Time for one segment. Below the transition grade you run. Above it,
 // iso-effort running is a fantasy (you can't hold that power up a wall),
 // so you power-hike at a fixed vertical rate (VAM) — slower, but real.
@@ -494,11 +513,15 @@ export function computeSplits(
     );
 
     // Terrain slows all moving time; fade compounds on top once the clock
-    // (adjusted elapsed, i.e. time on feet) passes the onset.
+    // (adjusted elapsed, i.e. time on feet) passes the onset — weighted by
+    // gradient (descents absorb more of it, climbs are defended).
     const fadeMult =
       fadeRatePerHour > 0
         ? 1 +
-          (fadeRatePerHour * Math.max(0, elapsedSec - fadeOnsetSec)) / 3600
+          (fadeRatePerHour *
+            fadeGradeWeight(grade) *
+            Math.max(0, elapsedSec - fadeOnsetSec)) /
+            3600
         : 1;
     const adjSec = sec * terrainFactor * fadeMult;
 
@@ -579,6 +602,15 @@ export function weightedMedian(
 export const RANGE_UNCALIBRATED = { below: 0.08, above: 0.1 } as const;
 export const RANGE_CALIBRATED = { below: 0.05, above: 0.07 } as const;
 
+// Steep ground is MODEL risk, and the range must own it: flat-pace scaling
+// is documented to lose its grip beyond ±10% grade (Lemire 2021/2022 —
+// graded running economy stops correlating with level economy past there,
+// breaking entirely at ±20%). So the band widens linearly with the share of
+// course distance steeper than ±10%: a fully steep course adds another
+// 4%/6%. Asymmetric like the base band — steep courses go long, not short.
+export const STEEP_SHARE_GRADE = 0.1;
+export const RANGE_STEEP_EXTRA = { below: 0.04, above: 0.06 } as const;
+
 export type FinishRange = {
   lowSec: number;
   likelySec: number; // the model's central estimate, unchanged
@@ -588,13 +620,29 @@ export type FinishRange = {
 export function finishRange(
   likelySec: number,
   calibrated: boolean,
+  steepShare = 0, // fraction of distance with |grade| > STEEP_SHARE_GRADE
 ): FinishRange {
   const band = calibrated ? RANGE_CALIBRATED : RANGE_UNCALIBRATED;
+  const s = Math.min(1, Math.max(0, steepShare));
   return {
-    lowSec: likelySec * (1 - band.below),
+    lowSec: likelySec * (1 - band.below - RANGE_STEEP_EXTRA.below * s),
     likelySec,
-    highSec: likelySec * (1 + band.above),
+    highSec: likelySec * (1 + band.above + RANGE_STEEP_EXTRA.above * s),
   };
+}
+
+// The share of course distance steeper than ±10%, straight from the
+// per-segment grades and spacings. Feeds finishRange's steepShare.
+export function steepShareOf(dists: number[], grades: number[]): number {
+  let steep = 0;
+  let total = 0;
+  for (let i = 0; i < grades.length; i++) {
+    const len = dists[i + 1] - dists[i];
+    if (len <= 0) continue;
+    total += len;
+    if (Math.abs(grades[i]) > STEEP_SHARE_GRADE) steep += len;
+  }
+  return total > 0 ? steep / total : 0;
 }
 
 // Self-calibration, simplest form: invert the forward model against a past

@@ -5,6 +5,7 @@ import { describe, it, expect } from "vitest";
 import {
   minettiCost,
   costRatio,
+  fadeGradeWeight,
   computeSplits,
   parseGpx,
   parseGpxWaypoints,
@@ -14,6 +15,7 @@ import {
   movingTimeSec,
   calibrateTerrainFactor,
   finishRange,
+  steepShareOf,
   median,
   weightedMedian,
   resampleEven,
@@ -24,6 +26,7 @@ import {
   cumulativeGainSeries,
   gradients,
   cumulativeDistances,
+  type Split,
   type TrackPoint,
 } from "./pacing";
 
@@ -517,6 +520,52 @@ describe("computeSplits boundary split", () => {
   });
 });
 
+describe("fadeGradeWeight", () => {
+  it("anchors: climbs defended at 0.6, level 1.0, descents 1.4", () => {
+    expect(fadeGradeWeight(-0.2)).toBe(1.4);
+    expect(fadeGradeWeight(-0.05)).toBe(1.4);
+    expect(fadeGradeWeight(0)).toBe(1);
+    expect(fadeGradeWeight(0.05)).toBe(0.6);
+    expect(fadeGradeWeight(0.3)).toBe(0.6);
+  });
+
+  it("interpolates continuously across the ±5% band", () => {
+    expect(fadeGradeWeight(-0.025)).toBeCloseTo(1.2, 10);
+    expect(fadeGradeWeight(0.025)).toBeCloseTo(0.8, 10);
+    // No cliff at the knots.
+    expect(fadeGradeWeight(-0.05 + 1e-9)).toBeCloseTo(1.4, 5);
+    expect(fadeGradeWeight(0.05 - 1e-9)).toBeCloseTo(0.6, 5);
+  });
+
+  it("makes a late-race descent fade harder than a late-race climb", () => {
+    // 4.5 flat hours to get past the 4 h onset, then 1 km at ±10%: the
+    // descent km must carry MORE fade than the climb km, relative to its
+    // unfaded time.
+    const base = [0];
+    for (let i = 0; i < 45; i++) base.push(base[i] + 1000);
+    const mk = (g: number) =>
+      computeSplits(
+        [...base, base[45] + 1000],
+        [...Array.from({ length: 45 }, () => 0), g],
+        360,
+        750,
+        0.18,
+        1,
+        1000,
+        0.05,
+      );
+    const lastFadeRatio = (splits: Split[], g: number) => {
+      const unfaded = 360 * costRatio(g);
+      return splits[45].paceSecPerKm / unfaded;
+    };
+    const downhillFade = lastFadeRatio(mk(-0.1), -0.1);
+    const uphillFade = lastFadeRatio(mk(0.1), 0.1);
+    expect(downhillFade).toBeGreaterThan(uphillFade);
+    // And the ratio of the extra time matches the 1.4 / 0.6 weight ratio.
+    expect((downhillFade - 1) / (uphillFade - 1)).toBeCloseTo(1.4 / 0.6, 3);
+  });
+});
+
 describe("computeSplits late-race fade", () => {
   // 80 flat km at 6:00/km = 8 h base: exactly 4 h before the onset, 4 h in
   // the fade regime.
@@ -602,6 +651,36 @@ describe("finishRange", () => {
     expect(cal.highSec - cal.lowSec).toBeLessThan(
       uncal.highSec - uncal.lowSec,
     );
+  });
+
+  it("widens with the steep share (+4%/+6% at a fully steep course)", () => {
+    // steepShare 0 must reproduce the plain band exactly.
+    expect(finishRange(10000, false, 0)).toEqual(finishRange(10000, false));
+    const half = finishRange(10000, false, 0.5);
+    expect(half.lowSec).toBeCloseTo(10000 * (1 - 0.08 - 0.02), 6);
+    expect(half.highSec).toBeCloseTo(10000 * (1 + 0.1 + 0.03), 6);
+    expect(half.likelySec).toBe(10000); // center still never moves
+    // Composes with calibration, and a bogus share clamps to [0, 1].
+    const calSteep = finishRange(10000, true, 2);
+    expect(calSteep.lowSec).toBeCloseTo(10000 * (1 - 0.05 - 0.04), 6);
+    expect(calSteep.highSec).toBeCloseTo(10000 * (1 + 0.07 + 0.06), 6);
+  });
+});
+
+describe("steepShareOf", () => {
+  it("measures the distance fraction steeper than ±10%", () => {
+    // Four 100 m segments: flat, +12%, −15%, +10% (exactly at the threshold
+    // — NOT counted; the band is where the model still holds).
+    const dists = [0, 100, 200, 300, 400];
+    const grades = [0, 0.12, -0.15, 0.1];
+    expect(steepShareOf(dists, grades)).toBeCloseTo(0.5, 10);
+  });
+
+  it("weights by segment length and survives degenerate input", () => {
+    const dists = [0, 300, 400];
+    const grades = [0, 0.2]; // 300 m flat + 100 m steep = 25% steep
+    expect(steepShareOf(dists, grades)).toBeCloseTo(0.25, 10);
+    expect(steepShareOf([0], [])).toBe(0);
   });
 });
 
