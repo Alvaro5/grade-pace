@@ -1028,6 +1028,39 @@
     `icu-error` (code), `calibrate-run` now carries `source: "icu"`.
     Copy in five languages. 252 unit tests, 9 e2e.
 
+- **Descent-weighted fade (research roadmap T2) — headline barely moves
+  (Imperial 7:48:57 → 7:48:29), split SHAPE is the change.** The fade rate
+  is now weighted by segment gradient via `fadeGradeWeight`: climbs 0.6×,
+  level 1.0×, descents 1.4×, linearly interpolated across ±5% (continuous,
+  no class cliff). Grounding: IJERPH 2022 (16,518 athletes, UTMB/CCC/
+  Javelina: second-half slowdown concentrates on descents, ~24% more than
+  uphill) plus two checkpoint studies showing uphill speed is the most
+  defended. The magnitude knob stays a fixed literature constant — shape
+  changed, nothing fitted, identifiability rule intact. Late-race descent
+  splits now read realistically slower; late climbs give a little back.
+  Tests: weight anchors + continuity + a closed-form 1.4/0.6 ratio check
+  on synthetic late-race segments.
+- **Steepness-aware range width (research roadmap T2, pure thesis).** New
+  `steepShareOf` (share of course distance steeper than ±10%) feeds
+  `finishRange`: the band gains up to +4%/+6% linearly in that share,
+  because beyond ±10% flat-pace scaling is documented to stop transferring
+  (Lemire 2021/2022; breaks entirely at ±20%) — steep ground is model risk
+  and the range now owns it. Measured: Imperial (12% steep) 7:11–8:35 →
+  7:08–8:38; 25 Bosses (49% steep) 2:07–2:32 → 2:05–2:36. Center never
+  moves. rangeNote copy updated in five languages; og.png regenerated
+  (carries this and the fade). 258 unit tests, 9 e2e.
+- **Speed-dependent hike gate — investigated, NOT shipped (negative
+  result, second attempt guard).** The evidence direction is right (the
+  walk/run crossover depends on grade AND speed jointly, Ortiz 2017), but
+  the available anchors (crossover ≈2.0 m/s flat, ≈0.75 m/s at 58% grade)
+  interpolated linearly produce absurd suggestions at the slow end: a
+  6:00/km runner gets "hike above ≈10%", an 8:00/km runner "hike above
+  ≈1%" — because 8:00/km IS walking speed on the flat crossover model.
+  Most users live at the slow end, so shipping this would gut the hard
+  gate's credibility exactly where the app is most used. Do not build
+  from these two anchors; it needs the actual preferred-transition-on-
+  gradient literature (transition speed vs grade curve) first.
+
 ## Next
 - **Owner-gated** (explicitly deferred, do not start without a decision):
   mobile real-device pass; custom domain.

@@ -41,8 +41,10 @@ wall. GradePace is built around three ideas the mainstream tools skip:
 - **Honest uncertainty.** Pre-race prediction can't beat day-of biology (sleep,
   heat, and fueling swing a 70 km race by 20–40 min). The finish is shown as a
   range — −8%/+10% uncalibrated, −5%/+7% once calibrated — with the model's
-  central estimate in the middle. Admitting uncertainty is more state of the art,
-  not less.
+  central estimate in the middle. The range also widens with the share of the
+  course steeper than ±10%, because that is where flat-pace scaling is
+  documented to lose its grip (Lemire 2021/22). Admitting uncertainty is more
+  state of the art, not less.
 
 The [Minetti (2002)](https://doi.org/10.1152/japplphysiol.01177.2001) energy-cost
 model is the foundation — with one correction: on descents, the lab treadmill
@@ -134,7 +136,11 @@ Italian.
    lab curve overstates real downhill speed. The ratio scales your flat pace;
    above the transition grade, segments hard-switch to power-hiking at fixed
    VAM.
-7. **Plan** — aggregate into km or mile splits, project the finish, wrap it in the
+7. **Fade** — past 4 h, a fixed 2%/h late-race fade applies, weighted by
+   gradient: descents absorb 1.4× of it and climbs only 0.6×, matching the
+   16,518-athlete UTMB/CCC/Javelina finding that second-half slowdown
+   concentrates on downhills (quads, not lungs).
+8. **Plan** — aggregate into km or mile splits, project the finish, wrap it in the
    uncertainty range.
 
 Calibration inverts the same forward model: predicted total (at terrain ×1.00) vs.

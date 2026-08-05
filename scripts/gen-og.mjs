@@ -31,6 +31,7 @@ const {
   gradients,
   computeSplits,
   finishRange,
+  steepShareOf,
 } = await import("../src/lib/pacing.ts");
 const { buildShareCardSvg } = await import("../src/lib/shareCard.ts");
 
@@ -62,7 +63,7 @@ const splits = computeSplits(
 );
 const timeSec = splits[splits.length - 1].elapsedSec;
 const totalKm = dists[dists.length - 1] / 1000;
-const range = finishRange(timeSec, false);
+const range = finishRange(timeSec, false, steepShareOf(dists, grades));
 const hikeMeters = splits.reduce(
   (sum, s) => sum + s.hikeFraction * s.distanceKm * 1000,
   0,

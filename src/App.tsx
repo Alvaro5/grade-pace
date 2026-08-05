@@ -26,6 +26,7 @@ import {
   movingTimeSec,
   weightedMedian,
   finishRange,
+  steepShareOf,
   parseGpxWaypoints,
   nearestTrackKm,
   GpxError,
@@ -188,6 +189,9 @@ type Track = {
   lossM: number;
   profile: { km: number; ele: number }[];
   coords: { lat: number; lon: number }[]; // resampled positions, for the map
+  // Share of distance steeper than ±10% — where flat-pace scaling is least
+  // trustworthy (Lemire), so it widens the finish range.
+  steepShare: number;
   // Aid-station km auto-detected from the file's <wpt> waypoints (usually
   // empty — most route exports carry none). Pre-fills the ravitaillements
   // field; always user-editable afterwards.
@@ -254,6 +258,7 @@ function buildTrack(text: string, eleOverride?: number[]): Track {
       ele: p.ele,
     })),
     coords: resampled.points.map((p) => ({ lat: p.lat, lon: p.lon })),
+    steepShare: steepShareOf(distances, grades),
     fileAidKms,
   };
 }
@@ -1645,8 +1650,9 @@ function GpxUpload({
     ],
   );
   const timeSec = splits.length ? splits[splits.length - 1].elapsedSec : 0;
-  // Honest range around the central estimate; calibration narrows the band.
-  const range = finishRange(timeSec, calibrated);
+  // Honest range around the central estimate; calibration narrows the band,
+  // steep ground (where flat-pace scaling is least reliable) widens it.
+  const range = finishRange(timeSec, calibrated, track?.steepShare ?? 0);
   // How much of the course the plan walks — the header's whole promise, so it
   // gets its own stat card (and feeds the share image).
   const hikeMeters = splits.reduce(

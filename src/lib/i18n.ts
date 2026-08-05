@@ -128,7 +128,7 @@ const en = {
   expect: "expect",
   calibratedTag: "· calibrated",
   rangeNote:
-    "A range, not a promise: day-of conditions swing a long race by 20–40 min. Calibrating narrows it.",
+    "A range, not a promise: day-of conditions swing a long race by 20–40 min, and the model is least certain on steep ground, so steep courses widen it. Calibrating narrows it.",
   sensitivityLabel: "With a different flat pace:",
   courseNamePlaceholder: "Course name",
   courseNameAria: "Course name for the share image",
@@ -464,7 +464,7 @@ const fr: Messages = {
   expect: "comptez",
   calibratedTag: "· calibré",
   rangeNote:
-    "Une fourchette, pas une promesse : les conditions du jour font varier une longue course de 20 à 40 min. Calibrer la resserre.",
+    "Une fourchette, pas une promesse : les conditions du jour font varier une longue course de 20 à 40 min, et le modèle est moins sûr sur les fortes pentes, donc un parcours raide l'élargit. Calibrer la resserre.",
   sensitivityLabel: "Avec une autre allure de base :",
   courseNamePlaceholder: "Nom du parcours",
   courseNameAria: "Nom du parcours pour l'image partagée",
@@ -798,7 +798,7 @@ const es: Messages = {
   expect: "cuenta con",
   calibratedTag: "· calibrado",
   rangeNote:
-    "Una horquilla, no una promesa: las condiciones del día mueven una carrera larga entre 20 y 40 min. Calibrar la estrecha.",
+    "Una horquilla, no una promesa: las condiciones del día mueven una carrera larga entre 20 y 40 min, y el modelo es menos fiable en pendientes fuertes, así que un recorrido empinado la amplía. Calibrar la estrecha.",
   sensitivityLabel: "Con otro ritmo base:",
   courseNamePlaceholder: "Nombre del recorrido",
   courseNameAria: "Nombre del recorrido para la imagen compartida",
@@ -1132,7 +1132,7 @@ const de: Messages = {
   expect: "rechne mit",
   calibratedTag: "· kalibriert",
   rangeNote:
-    "Eine Spanne, kein Versprechen: die Tagesform verschiebt ein langes Rennen um 20 bis 40 min. Kalibrieren macht sie enger.",
+    "Eine Spanne, kein Versprechen: die Tagesform verschiebt ein langes Rennen um 20 bis 40 min, und an steilen Hängen ist das Modell am unsichersten, also verbreitert ein steiler Kurs sie. Kalibrieren macht sie enger.",
   sensitivityLabel: "Mit einem anderen Grundtempo:",
   courseNamePlaceholder: "Streckenname",
   courseNameAria: "Streckenname für das geteilte Bild",
@@ -1468,7 +1468,7 @@ const it: Messages = {
   expect: "conta su",
   calibratedTag: "· calibrato",
   rangeNote:
-    "Una forchetta, non una promessa: le condizioni del giorno spostano una gara lunga di 20-40 min. Calibrare la restringe.",
+    "Una forchetta, non una promessa: le condizioni del giorno spostano una gara lunga di 20-40 min, e il modello è meno sicuro sulle pendenze forti, quindi un percorso ripido la allarga. Calibrare la restringe.",
   sensitivityLabel: "Con un altro ritmo base:",
   courseNamePlaceholder: "Nome del percorso",
   courseNameAria: "Nome del percorso per l'immagine condivisa",
